@@ -1,4 +1,4 @@
-import {evaluate,validateBatch,seedDemo,fail,today,clean} from './core.mjs';
+import {evaluate,validateBatch,seedDemo,fail,today,clean,parseScan} from './core.mjs';
 const id=()=>globalThis.crypto.randomUUID?.()||'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const v=globalThis.crypto.getRandomValues(new Uint8Array(1))[0]&15;return (c==='x'?v:(v&3|8)).toString(16)});
 export function newState(demo=false){return {stock:demo?seedDemo():[],sessions:{},audit:[],serials:{}}}
 const log=(s,event,extra={})=>{s.audit.push({id:id(),at:new Date().toISOString(),event,...extra});};
@@ -6,7 +6,65 @@ const fingerprint=b=>JSON.stringify([b.id,b.productId,b.name,b.nameAr,b.strength
 function view(v){return {batch:v.batch,earlier:v.earlier,required:v.required}}
 function safeSession(s,p,actor){const x=s.sessions[clean(p.session)];if(!x||x.actor!==actor.id||x.location!==actor.location)fail('SESSION','انتهت جلسة التحقق. امسح الدواء مجدداً.');if(!x.completed&&Date.now()>x.until)fail('SESSION','انتهت جلسة التحقق. امسح الدواء مجدداً.');return x}
 function recheck(s,x){let v=evaluate(s.stock,x.raw,x.location);if(fingerprint(v.batch)!==x.fingerprint)fail('CHANGED','تغيرت بيانات الدواء. امسحه مجدداً.');if(v.earlier)fail('FEFO','توجد تشغيلة أقرب انتهاءً. امسحها أولاً.');if(v.serial&&s.serials[v.batch.gtin+'|'+v.serial])fail('DUPLICATE','سبق تسجيل صرف هذه العبوة المتسلسلة.');return v}
+
+function intakeLookup(s,raw,actor){
+ const scan=parseScan(raw), loc=actor.location;
+ const candidates=s.stock.filter(b=>scan.kind==='internal'?b.code===scan.code:b.gtin===scan.gtin);
+ if(scan.kind==='internal'&&!candidates.length)fail('UNKNOWN','رمز داخلي غير مسجل. استخدم DataMatrix المصنع أو الإدخال اليدوي.');
+ const exact=candidates.filter(b=>b.location===loc&&(scan.kind==='internal'||(scan.lot&&scan.expiry&&b.lot===scan.lot&&b.expiry===scan.expiry)));
+ if(exact.length>1)fail('AMBIGUOUS','يوجد أكثر من تطابق؛ راجع الصيدلية.');
+ const batch=exact[0]||null;
+ if(scan.kind==='internal'&&!batch)fail('UNKNOWN','هذه التشغيلة ليست في موقع المخزون الحالي.');
+ const product=batch||candidates.find(b=>b.location===loc)||candidates[0]||null;
+ const fields=product?Object.fromEntries(['productId','name','nameAr','strength','form','gtin','image','lasa','highAlert'].map(k=>[k,product[k]])):{};
+ const serialKey=scan.kind==='gs1'&&scan.serial?'IN|'+scan.gtin+'|'+scan.serial:null;
+ return {kind:batch?'batch':product?'product':'new',scan,batch,fields,shelf:product?.location===loc?product.shelf:'',location:loc,alreadyReceived:!!(serialKey&&Object.hasOwn(s.serials,serialKey))};
+}
+function receiveStock(s,p,actor){
+ if(!actor||actor.role!=='admin')fail('AUTH','الإدخال مخصص للإدارة.');
+ if(!/^[0-9a-f-]{36}$/i.test(clean(p.requestId)))fail('INVALID','معرف طلب غير صالح.');
+ const k='receive-'+p.requestId, signature=JSON.stringify([clean(p.raw),Number(p.quantity),p.details||{}]);
+ const previous=s.sessions[k];
+ if(previous){if(previous.actor!==actor.id||previous.signature!==signature)fail('INVALID','لا يمكن إعادة استخدام معرف الطلب.');return previous.completed}
+ const v=intakeLookup(s,p.raw,actor), scan=v.scan, q=Number(p.quantity);
+ if(!Number.isSafeInteger(q)||q<1||q>1000000)fail('INVALID','أدخل كمية صحيحة أكبر من صفر.');
+ if(scan.serial&&q!==1)fail('INVALID','الباركود المتسلسل يخص عبوة واحدة. امسح كل عبوة على حدة.');
+ const inKey=scan.serial?'IN|'+scan.gtin+'|'+scan.serial:null;
+ if(inKey&&Object.hasOwn(s.serials,inKey))fail('DUPLICATE','سبق استلام هذه العبوة المتسلسلة؛ لم تتغير الكمية.');
+ if(scan.serial&&Object.hasOwn(s.serials,scan.gtin+'|'+scan.serial))fail('DUPLICATE','هذه العبوة مسجلة كمصروفة. راجع الصيدلية لإجراء الإرجاع.');
+ let b=v.batch;
+ // A GTIN-only barcode cannot identify the batch. Match manually verified lot/date under the same lock.
+ const d=p.details||{};
+ if(!b&&scan.kind==='gtin'){
+  const match=s.stock.filter(x=>x.gtin===scan.gtin&&x.location===actor.location&&x.lot===clean(d.lot)&&x.expiry===clean(d.expiry));
+  if(match.length>1)fail('AMBIGUOUS','توجد تشغيلات متطابقة؛ راجع الصيدلية.');
+  b=match[0]||null;
+ }
+ const old=b?{...b}:null;
+ if(b){
+  if(b.status!=='active'||b.expiry<today())fail('BLOCKED','التشغيلة محجوزة أو مسحوبة أو منتهية؛ راجع الصيدلية.');
+  if(b.quantity+q>1000000)fail('INVALID','تجاوزت الكمية الحد المسموح.');
+  b.quantity+=q;
+ }else{
+  if(scan.kind==='internal')fail('UNKNOWN','لا يمكن إنشاء تشغيلة من رمز داخلي مجهول.');
+  const productId=v.fields.productId||'GTIN-'+scan.gtin;
+  const details={...d,...v.fields,productId,gtin:scan.gtin,lot:scan.lot||d.lot,expiry:scan.expiry||d.expiry,location:actor.location,code:'MN-'+id(),quantity:q,status:'active',approved:d.approved===true};
+  if(details.approved&&d.reviewed!==true)fail('INVALID','يلزم تأكيد مراجعة البيانات وتصنيف الخطورة من الصيدلية.');
+  b=validateBatch(details,actor.demo);
+  if(b.expiry<today())fail('EXPIRED','لا يمكن إدخال تشغيلة منتهية إلى المخزون المتاح.');
+  if(s.stock.some(x=>x.productId===productId&&x.gtin!==b.gtin))fail('INVALID','معرف الصنف مرتبط بمنتج آخر.');
+  b.id=id();s.stock.push(b);
+ }
+ const receipt={receipt:id(),batchId:b.id,name:b.nameAr,lot:b.lot,added:q,remaining:b.quantity,approved:b.approved,at:new Date().toISOString()};
+ if(inKey)s.serials[inKey]=receipt.receipt;
+ s.sessions[k]={actor:actor.id,location:actor.location,signature,until:Date.now()+86400000,completed:receipt};
+ log(s,'RECEIVE',{actor:actor.id,batchId:b.id,lot:b.lot,quantity:q,remaining:b.quantity,receipt:receipt.receipt,serial:scan.serial||null,before:old,after:{...b}});
+ return receipt;
+}
+
 export function processRequest(s,action,p,actor){const admin=actor.role==='admin';if(action==='status')return {mode:actor.demo?'demo':'live',authorized:true,location:actor.location};if(action==='list'){if(!admin)fail('AUTH','هذه الصفحة مخصصة للإدارة.');return {stock:s.stock,audit:s.audit.slice(-100).reverse()}}
+ if(action==='intake-lookup'){if(!admin)fail('AUTH','الإدخال مخصص للإدارة.');return intakeLookup(s,p.raw,actor)}
+ if(action==='receive')return receiveStock(s,p,actor);
  if(action==='save'){
   if(!admin)fail('AUTH','غير مصرح.');let x=validateBatch(p,actor.demo);let old=p.id?s.stock.find(b=>b.id===p.id):null;if(p.id&&!old)fail('UNKNOWN','التشغيلة غير موجودة.');if(old&&old.productId!==x.productId)fail('INVALID','لا يمكن تغيير معرف الصنف لتشغيلة موجودة.');
   if(s.stock.some(b=>b.id!==old?.id&&(b.code===x.code||(x.gtin&&b.gtin===x.gtin&&b.lot===x.lot&&b.expiry===x.expiry&&b.location===x.location))))fail('DUPLICATE','يوجد ملصق أو تشغيلة مطابقة مسجلة مسبقاً.');
