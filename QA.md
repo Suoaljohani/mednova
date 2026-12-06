@@ -1,0 +1,5 @@
+# QA evidence
+- Node built-in tests: 9 passed, 0 failed (normal, mandatory checks, FEFO, blocked products, GS1 parsing, stale scan, final-unit concurrency, admin, cancellation and device binding).
+- Local HTTP API demo: passed status, check sequence, dispense/retry idempotency, FEFO, unknown barcode, admin modification and refreshed quantity. SQLite transaction path exercised.
+- Chromium standalone embedded preview, 1440x900 and 390x844: passed global keyboard scanner emulation, two red checks, confirmation, FEFO block, no horizontal overflow at mobile width, and admin edit. No JavaScript errors in tested scan sequence. Screenshots visually reviewed (desktop and mobile). Browser navigation to loopback was blocked by the environment, so front-end interaction was verified via embedded preview, not full browser-to-API end-to-end.
+- Physical barcode scanner, actual medicines and inventory, institutional approval, production HTTPS / wake-lock behaviour, deployment, real-user access control, audit hardening and security penetration tests: NOT RUN. Not ready for clinical use until these are completed and validated.
