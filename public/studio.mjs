@@ -5,7 +5,7 @@ const progress=document.querySelector('.page-progress'),app=document.querySelect
 let observer=null;
 function mount(){
  observer?.disconnect();observer=null;
- const story=app.querySelector('.landing-story');
+ const story=app.querySelector('.about-wrap')||app.querySelector('.landing-story');
  progress.hidden=!story||reduced.matches;
  document.documentElement.classList.toggle('motion-fallback',!native&&!reduced.matches);
  if(!story||native||reduced.matches||!('IntersectionObserver'in window))return;
