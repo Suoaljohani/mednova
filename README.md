@@ -69,3 +69,7 @@ The default route opens directly to the scan station, with educational scrollyte
 ## V2.1 — Experience
 
 Default / is scan-first, ?kiosk=1 enables distraction-free kiosk layout (native fullscreen requires a click and browser support), ?view=about is the independent presentation page, ?admin=1&view=analytics is read-only inventory analytics using the existing authorized list API. Charts show the most recent 100 audit events only; not a complete historical series. No estimated savings or prevented errors are presented as facts. Critical alerts remain immediate. No changes to medication safety rules, database schema or demo/live boundaries. Font policy unchanged.
+
+## V2.2 — Asset Engine
+
+?admin=1&view=assets: register the exact GTIN in inventory, upload a rights-cleared photo with source, review and approve. Server sanitizes JPEG and strips metadata. Approved image only appears on scan if the full product identity still matches. Withdrawal blocks subsequent image reads. No external scraping or provider API configured; official links are manual research aids. Configure MEDNOVA_ASSET_KEY (32+ random characters) in Vercel Production and redeploy to unlock write/review. Pilot storage is Neon PostgreSQL bytea, capped at 250 images and 256 KiB each; private S3 bucket not yet configured. No real hospital data/assets before approval. Demo audit records actions, not verified personnel identity.

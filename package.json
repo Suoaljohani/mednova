@@ -1,6 +1,6 @@
 {
   "name": "mednova",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,6 +12,7 @@
     "test:db": "node --test tests/postgres.test.mjs"
   },
   "dependencies": {
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "sharp": "^0.34.5"
   }
 }
