@@ -7,7 +7,7 @@
 يتطلب Node.js 22.13+ وPostgreSQL. ضع DATABASE_URL في البيئة السرية للخادم فقط، ولا تضعه في المتصفح.
 
 ```sh
-npm install
+npm ci
 npm test
 node --env-file=.env server.mjs
 ```
@@ -73,3 +73,20 @@ Default / is scan-first, ?kiosk=1 enables distraction-free kiosk layout (native 
 ## V2.2 — Asset Engine
 
 ?admin=1&view=assets: register the exact GTIN in inventory, upload a rights-cleared photo with source, review and approve. Server sanitizes JPEG and strips metadata. Approved image only appears on scan if the full product identity still matches. Withdrawal blocks subsequent image reads. No external scraping or provider API configured; official links are manual research aids. Configure MEDNOVA_ASSET_KEY (32+ random characters) in Vercel Production and redeploy to unlock write/review. Pilot storage is Neon PostgreSQL bytea, capped at 250 images and 256 KiB each; private S3 bucket not yet configured. No real hospital data/assets before approval. Demo audit records actions, not verified personnel identity.
+
+## التطوير — Engineering foundation
+
+| الأمر | الغرض |
+|---|---|
+| `npm test` | اختبارات منطق السلامة، والاستلام، والصور، وطبقة HTTP، وتطابق المخطط (دون قاعدة بيانات) |
+| `npm run test:db` | اختبار PostgreSQL الحقيقي؛ يتطلب `TEST_DATABASE_URL` لقاعدة اختبار منفصلة |
+| `npm run lint` | ESLint |
+| `npm run format` / `format:check` | Prettier |
+| `npm run build:preview` | يعيد بناء `MedNova-Preview.html` من الواجهة الحالية (esbuild)؛ أعد البناء والإيداع بعد أي تعديل في `public/` |
+
+البنية: `server.mjs` نقطة تشغيل فقط. الإعدادات في `src/config.mjs`، والرموز الموقعة في `src/auth.mjs`، وأدوات HTTP في `src/http.mjs`، ومعالج الطلبات والصلاحيات في `src/handler.mjs`. منطق السلامة في `public/core.mjs` و`public/engine.mjs` ويُستخدم في الخادم والمتصفح معاً. الجداول تُنشأ من نصوص `SCHEMA` في `postgres-store.mjs` و`asset-store.mjs`، والملفات `db/*.sql` نسخ مطابقة يفرضها اختبار `tests/schema.test.mjs`.
+
+GitHub Actions (`.github/workflows/ci.yml`) يشغّل عند كل push: التنسيق، وESLint، والاختبارات، واختبار PostgreSQL 16 على قاعدة مؤقتة، والتحقق من أن ملف المعاينة محدّث.
+
+حدود معروفة: محدد المحاولات في ذاكرة العملية، وعلى الاستضافة serverless لكل نسخة عداد مستقل. لا يوجد إطار ترحيل مرقّم بعد؛ المخطط الحالي `_v1` ثابت، وأي تعديل عليه يتطلب ترحيلاً صريحاً.
+
