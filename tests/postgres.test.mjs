@@ -4,21 +4,29 @@ import { randomUUID } from 'node:crypto';
 import { makeStore } from '../postgres-store.mjs';
 import { processRequest } from '../public/engine.mjs';
 import { NURSE, PHARMACIST } from './helpers.mjs';
+import { fixtureState } from './fixtures.mjs';
 const url = process.env.TEST_DATABASE_URL;
-/** Sign the demo pharmacist in as administrator; the session lives in the database. */
+/** Load the test fixtures into an empty scope (production scopes start empty). */
+async function seed(db) {
+  const fixtures = fixtureState(db.pins);
+  await db.transact(s => {
+    for (const k of ['stock', 'staff', 'departments', 'par']) s[k].push(...fixtures[k]);
+  });
+}
+/** Sign the fixture pharmacist in as administrator; the session lives in the database. */
 async function signIn(db) {
-  const signin = { role: 'signin', id: 'web', location: 'MAIN', demo: true };
+  const signin = { role: 'signin', id: 'web', location: 'MAIN' };
   const r = await db.transact(s => processRequest(s, 'admin-signin', PHARMACIST, signin, db.pins));
-  return { role: 'admin', session: r.session, client: 'web', location: 'MAIN', demo: true };
+  return { role: 'admin', session: r.session, client: 'web', location: 'MAIN' };
 }
 test(
   'PostgreSQL schema, durable receipt, independent clients and concurrent final unit',
   { skip: !url },
   async () => {
     const scope = 'test-' + randomUUID(),
-      a = makeStore({ connectionString: url, scope, demo: true }),
-      b = makeStore({ connectionString: url, scope, demo: true });
-    const actor = id => ({ role: 'kiosk', id, location: 'MAIN', demo: true }),
+      a = makeStore({ connectionString: url, scope }),
+      b = makeStore({ connectionString: url, scope });
+    const actor = id => ({ role: 'kiosk', id, location: 'MAIN' }),
       operators = {},
       call = async (db, x, action, p) => {
         operators[x.id] ||= (
@@ -36,13 +44,14 @@ test(
       };
     try {
       await Promise.all([a.initialize(), b.initialize()]);
+      await seed(a);
       assert.equal((await a.health()).ok, true);
       await a.transact(s => {
         s.stock.find(x => x.id === 'NS-A').quantity = 1;
       });
       const [one, two] = await Promise.all([
-        call(a, actor('one'), 'scan', { raw: 'DEMO-NS-A' }),
-        call(b, actor('two'), 'scan', { raw: 'DEMO-NS-A' }),
+        call(a, actor('one'), 'scan', { raw: 'MN-NS-A' }),
+        call(b, actor('two'), 'scan', { raw: 'MN-NS-A' }),
       ]);
       const results = await Promise.allSettled([
         call(a, actor('one'), 'take', { session: one.session }),
@@ -71,13 +80,14 @@ test(
   { skip: !url },
   async () => {
     const scope = 'test-' + randomUUID(),
-      db = makeStore({ connectionString: url, scope, demo: true });
-    const kiosk = { role: 'kiosk', id: 'station', location: 'MAIN', demo: true },
+      db = makeStore({ connectionString: url, scope });
+    const kiosk = { role: 'kiosk', id: 'station', location: 'MAIN' },
       call = (action, p, who = kiosk) =>
         db.transact(s => processRequest(s, action, p, who, db.pins));
     try {
+      await seed(db);
       const admin = await signIn(db);
-      assert.equal((await db.health()).schemaVersion, 3);
+      assert.equal((await db.health()).schemaVersion, 4);
       const list = await call('list', {}, admin);
       assert.deepEqual(
         list.staff.map(x => x.id),
@@ -93,7 +103,7 @@ test(
 
       // Full independent double check on a high-alert item, persisted.
       const { operator } = await call('staff-login', NURSE);
-      const r = await call('scan', { raw: 'DEMO-D10-A', operator });
+      const r = await call('scan', { raw: 'MN-D10-A', operator });
       await call('check', { session: r.session, operator, step: 1 });
       await call('check', { session: r.session, operator, step: 2, verifier: PHARMACIST });
       const receipt = await call('take', { session: r.session, operator, department: 'ICU' });
@@ -120,14 +130,14 @@ test(
   { skip: !url },
   async () => {
     const scope = 'test-' + randomUUID(),
-      db = makeStore({ connectionString: url, scope, demo: true });
-    const kiosk = { role: 'kiosk', id: 'k', location: 'MAIN', demo: true };
+      db = makeStore({ connectionString: url, scope });
+    const kiosk = { role: 'kiosk', id: 'k', location: 'MAIN' };
     let admin;
     const run = (action, p, options) =>
       db.transact(s => processRequest(s, action, p, admin, db.pins), options);
     try {
+      await seed(db);
       admin = await signIn(db);
-      // Demo reorder levels are seeded.
       assert.deepEqual(
         (await run('list', {})).lowStock.map(x => x.productId),
         ['D10'],
@@ -137,12 +147,12 @@ test(
       const par = await db.transact(s => s.par.map(x => x.productId + ':' + x.min).sort());
       assert.deepEqual(par, ['D10:10', 'D5:6', 'PARA:3']);
 
-      await run('recall', { productId: 'NS', lot: 'DEMO-A', reason: 'إشعار المورد' });
+      await run('recall', { productId: 'NS', lot: 'LOT-A', reason: 'إشعار المورد' });
       const op = (await db.transact(s => processRequest(s, 'staff-login', NURSE, kiosk, db.pins)))
         .operator;
       await assert.rejects(
         db.transact(s =>
-          processRequest(s, 'scan', { raw: 'DEMO-NS-A', operator: op }, kiosk, db.pins),
+          processRequest(s, 'scan', { raw: 'MN-NS-A', operator: op }, kiosk, db.pins),
         ),
         e => e.code === 'RECALLED',
       );
@@ -163,7 +173,7 @@ test(
       assert.equal(r.recallBlocks.length, 1, 'the refused scan was kept');
       assert.deepEqual(
         r.adjustments.map(a => [a.lot, a.variance]),
-        [['DEMO-B', -1]],
+        [['LOT-B', -1]],
       );
       assert.equal(r.truncated, false);
       const after = await db.transact(s => ({
@@ -175,6 +185,51 @@ test(
       assert.equal(after.d5, 11);
     } finally {
       await db.close();
+    }
+  },
+);
+
+test(
+  'PostgreSQL: a new scope starts empty; stations persist and revoke; attempt counts are shared',
+  { skip: !url },
+  async () => {
+    const scope = 'test-' + randomUUID(),
+      db = makeStore({ connectionString: url, scope }),
+      other = makeStore({ connectionString: url, scope });
+    try {
+      // The very first request may be a counted one (a sign-in): it creates the schema too.
+      assert.equal(await db.hit('first|pin', 60000), 1);
+      const empty = await db.transact(s => [s.stock, s.staff, s.departments, s.par]);
+      assert.deepEqual(empty, [[], [], [], []], 'no sample data in a real scope');
+      const signin = { role: 'signin', id: 'web', location: 'MAIN' };
+      const key = await db.transact(s =>
+        processRequest(s, 'admin-key-signin', { name: 'مدير النظام' }, signin, db.pins),
+      );
+      const admin = { role: 'admin', session: key.session, client: 'web', location: 'MAIN' };
+      const { station } = await db.transact(s =>
+        processRequest(s, 'station-enroll', { name: 'الطوارئ ١' }, admin, db.pins),
+      );
+      const kiosk = { role: 'kiosk', id: station.id, station: station.id, location: 'MAIN' };
+      const status = await other.transact(s => processRequest(s, 'status', {}, kiosk, db.pins));
+      assert.equal(status.station.name, 'الطوارئ ١', 'another instance sees the station');
+      await other.transact(s =>
+        processRequest(s, 'station-revoke', { id: station.id }, admin, db.pins),
+      );
+      await assert.rejects(
+        db.transact(s => processRequest(s, 'status', {}, kiosk, db.pins)),
+        e => e.code === 'AUTH',
+      );
+      // Two store instances count attempts in one place; a finished window starts again.
+      assert.deepEqual(
+        [await db.hit('1.2.3.4|pin', 60000), await other.hit('1.2.3.4|pin', 60000)],
+        [1, 2],
+      );
+      assert.equal(await db.hit('1.2.3.4|admin-login', 60000), 1, 'per action');
+      await db.hit('5.6.7.8|pin', 1);
+      await new Promise(r => setTimeout(r, 20));
+      assert.equal(await other.hit('5.6.7.8|pin', 1), 1);
+    } finally {
+      await Promise.all([db.close(), other.close()]);
     }
   },
 );

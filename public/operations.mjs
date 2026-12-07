@@ -42,8 +42,8 @@ function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function mountOperations({ app, api, esc, icon, toast, staticDemo, onAuth, place }) {
-  const base = staticDemo ? '?demo=1&admin=1' : '?admin=1';
+export async function mountOperations({ app, api, esc, icon, toast, onAuth, place }) {
+  const base = '?admin=1';
   let tab = new URLSearchParams(location.search).get('tab') || 'report';
   if (!TABS.some(([k]) => k === tab)) tab = 'report';
   let data = null,
@@ -83,7 +83,7 @@ export async function mountOperations({ app, api, esc, icon, toast, staticDemo, 
   function draw() {
     app.setAttribute('aria-busy', 'false');
     const low = data.lowStock.length;
-    app.innerHTML = `<div class="ops-wrap"><header class="analytics-header"><div><span class="eyebrow">عمليات المخزون</span><h1>الجرد والسحب والتقارير.</h1><p>كل تعديل يُسجَّل في سجل العمليات مع السبب.${staticDemo ? ' بيانات تجريبية محفوظة على هذا الجهاز.' : ''}</p></div><div class="admin-actions"><a class="secondary" href="${base}">${icon('arrow')} إدارة المخزون</a></div></header>${low ? `<div class="ops-alert" role="status">${icon('alert')} ${low === 1 ? 'صنف واحد' : low === 2 ? 'صنفان' : low <= 10 ? low + ' أصناف' : low + ' صنفاً'} عند حد إعادة الطلب أو أقل · <button type="button" data-tab="par">عرض</button></div>` : ''}<nav class="ops-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}</button>`).join('')}</nav><div id="ops-panel"></div></div>`;
+    app.innerHTML = `<div class="ops-wrap"><header class="analytics-header"><div><span class="eyebrow">عمليات المخزون</span><h1>الجرد والسحب والتقارير.</h1><p>كل تعديل يُسجَّل في سجل العمليات مع السبب.</p></div><div class="admin-actions"><a class="secondary" href="${base}">${icon('arrow')} إدارة المخزون</a></div></header>${low ? `<div class="ops-alert" role="status">${icon('alert')} ${low === 1 ? 'صنف واحد' : low === 2 ? 'صنفان' : low <= 10 ? low + ' أصناف' : low + ' صنفاً'} عند حد إعادة الطلب أو أقل · <button type="button" data-tab="par">عرض</button></div>` : ''}<nav class="ops-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}</button>`).join('')}</nav><div id="ops-panel"></div></div>`;
     app.querySelectorAll('[data-tab]').forEach(
       b =>
         (b.onclick = () => {

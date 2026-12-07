@@ -13,7 +13,8 @@ export const MIME = {
 export const CONTENT_SECURITY_POLICY =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 
-export function setSecurityHeaders(res) {
+export function setSecurityHeaders(res, { https = false } = {}) {
+  if (https) res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Frame-Options', 'DENY');
@@ -56,14 +57,12 @@ export async function readJsonBody(req, limit = 24000) {
   }
 }
 
-/**
- * Per-process limit of `max` attempts per client address and action in each window.
- * Note: on serverless hosting every instance keeps its own counters.
- */
+const tooMany = () => new SafetyError('AUTH', 'محاولات كثيرة؛ حاول لاحقاً.');
+
+/** At most `max` attempts per key (client address and action) in each window, in memory. */
 export function makeRateLimiter({ max = 8, windowMs = 60000, now = Date.now } = {}) {
   const attempts = new Map();
-  return function permit(req, action) {
-    const k = req.socket.remoteAddress + '|' + action;
+  return function permit(k) {
     const t = now();
     if (attempts.size > 10000)
       for (const [key, value] of attempts) if (value.until < t) attempts.delete(key);
@@ -72,6 +71,26 @@ export function makeRateLimiter({ max = 8, windowMs = 60000, now = Date.now } = 
       a = { count: 0, until: t + windowMs };
       attempts.set(k, a);
     }
-    if (++a.count > max) throw new SafetyError('AUTH', 'محاولات كثيرة؛ حاول لاحقاً.');
+    if (++a.count > max) throw tooMany();
   };
+}
+
+/**
+ * The same limit with the count kept in the database (`hit` from the store), so it holds
+ * across every server instance; serverless hosting starts many.
+ */
+export function makeSharedRateLimiter({ hit, max = 8, windowMs = 60000 }) {
+  return async function permit(k) {
+    if ((await hit(k, windowMs)) > max) throw tooMany();
+  };
+}
+
+/** The client's address. Behind Vercel, the address Vercel's edge saw (it sets this header). */
+export function clientAddress(req, behindVercel) {
+  if (behindVercel) {
+    const ip =
+      req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0];
+    if (ip) return String(ip).trim();
+  }
+  return req.socket.remoteAddress || 'unknown';
 }

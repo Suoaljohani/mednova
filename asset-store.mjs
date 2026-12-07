@@ -73,8 +73,12 @@ export async function sanitize(v) {
     fail('INVALID', 'استخدم صورة JPEG أو PNG أو WebP واضحة بحجم مناسب.');
   }
 }
-export function makeAssetStore({ scope, initializeInventory }) {
-  const url = new URL(process.env.DATABASE_URL);
+export function makeAssetStore({
+  scope,
+  initializeInventory,
+  connectionString = process.env.DATABASE_URL,
+}) {
+  const url = new URL(connectionString);
   if (process.env.VERCEL) url.searchParams.set('sslmode', 'verify-full');
   const pool = new Pool({
     connectionString: url.toString(),

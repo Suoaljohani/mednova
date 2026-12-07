@@ -45,3 +45,7 @@ CREATE TABLE IF NOT EXISTS mednova_par_v1 (
  PRIMARY KEY(scope,product_id,location)
 );
 CREATE INDEX IF NOT EXISTS mednova_audit_event_v1 ON mednova_audit_v1(scope,event,at);
+CREATE TABLE IF NOT EXISTS mednova_rate_v1 (
+ scope text NOT NULL, key text NOT NULL, hits integer NOT NULL,
+ until timestamptz NOT NULL, PRIMARY KEY(scope,key)
+);

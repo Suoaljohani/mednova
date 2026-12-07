@@ -1,25 +1,22 @@
 import pg from 'pg';
-import { newState } from './public/engine.mjs';
-import { SafetyError } from './public/core.mjs';
-import { seedDepartments, seedStaff } from './public/staff.mjs';
-import { REPORT_EVENTS, seedPar } from './public/inventory.mjs';
+import { REPORT_EVENTS } from './public/inventory.mjs';
 import { serverPins } from './src/pin.mjs';
 const { Pool } = pg;
 export const SCHEMA =
-  "CREATE TABLE IF NOT EXISTS mednova_namespace_v1 (\n scope text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now()\n);\nCREATE TABLE IF NOT EXISTS mednova_products_v1 (\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), id text NOT NULL,\n name text NOT NULL, name_ar text NOT NULL, strength text NOT NULL, form text NOT NULL,\n gtin text, lasa boolean NOT NULL, high_alert boolean NOT NULL,\n PRIMARY KEY(scope,id), UNIQUE(scope,gtin)\n);\nCREATE TABLE IF NOT EXISTS mednova_batches_v1 (\n scope text NOT NULL, id text NOT NULL, product_id text NOT NULL,\n code text NOT NULL, lot text NOT NULL, expiry date NOT NULL, location text NOT NULL,\n quantity integer NOT NULL CHECK(quantity>=0), status text NOT NULL CHECK(status IN ('active','held','recalled')),\n approved boolean NOT NULL, payload jsonb NOT NULL,\n PRIMARY KEY(scope,id), UNIQUE(scope,code), FOREIGN KEY(scope,product_id) REFERENCES mednova_products_v1(scope,id)\n);\nCREATE INDEX IF NOT EXISTS mednova_fefo_v1 ON mednova_batches_v1(scope,product_id,location,expiry)\n WHERE approved AND status='active' AND quantity>0;\nCREATE TABLE IF NOT EXISTS mednova_sessions_v1 (\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), id text NOT NULL,\n expires_ms bigint NOT NULL, payload jsonb NOT NULL, PRIMARY KEY(scope,id)\n);\nCREATE TABLE IF NOT EXISTS mednova_serials_v1 (\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), serial_key text NOT NULL,\n receipt text NOT NULL, PRIMARY KEY(scope,serial_key)\n);\nCREATE TABLE IF NOT EXISTS mednova_audit_v1 (\n seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), id text NOT NULL,\n event text NOT NULL, at timestamptz NOT NULL, payload jsonb NOT NULL, UNIQUE(scope,id)\n);\nCREATE INDEX IF NOT EXISTS mednova_audit_recent_v1 ON mednova_audit_v1(scope,seq DESC);\nCREATE TABLE IF NOT EXISTS mednova_staff_v1 (\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), id text NOT NULL,\n badge text NOT NULL, active boolean NOT NULL, payload jsonb NOT NULL,\n PRIMARY KEY(scope,id), UNIQUE(scope,badge)\n);\nCREATE TABLE IF NOT EXISTS mednova_departments_v1 (\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), id text NOT NULL,\n payload jsonb NOT NULL, PRIMARY KEY(scope,id)\n);\nCREATE TABLE IF NOT EXISTS mednova_par_v1 (\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), product_id text NOT NULL,\n location text NOT NULL, min_quantity integer NOT NULL CHECK(min_quantity>0),\n PRIMARY KEY(scope,product_id,location)\n);\nCREATE INDEX IF NOT EXISTS mednova_audit_event_v1 ON mednova_audit_v1(scope,event,at);\n";
+  "CREATE TABLE IF NOT EXISTS mednova_namespace_v1 (\n scope text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now()\n);\nCREATE TABLE IF NOT EXISTS mednova_products_v1 (\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), id text NOT NULL,\n name text NOT NULL, name_ar text NOT NULL, strength text NOT NULL, form text NOT NULL,\n gtin text, lasa boolean NOT NULL, high_alert boolean NOT NULL,\n PRIMARY KEY(scope,id), UNIQUE(scope,gtin)\n);\nCREATE TABLE IF NOT EXISTS mednova_batches_v1 (\n scope text NOT NULL, id text NOT NULL, product_id text NOT NULL,\n code text NOT NULL, lot text NOT NULL, expiry date NOT NULL, location text NOT NULL,\n quantity integer NOT NULL CHECK(quantity>=0), status text NOT NULL CHECK(status IN ('active','held','recalled')),\n approved boolean NOT NULL, payload jsonb NOT NULL,\n PRIMARY KEY(scope,id), UNIQUE(scope,code), FOREIGN KEY(scope,product_id) REFERENCES mednova_products_v1(scope,id)\n);\nCREATE INDEX IF NOT EXISTS mednova_fefo_v1 ON mednova_batches_v1(scope,product_id,location,expiry)\n WHERE approved AND status='active' AND quantity>0;\nCREATE TABLE IF NOT EXISTS mednova_sessions_v1 (\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), id text NOT NULL,\n expires_ms bigint NOT NULL, payload jsonb NOT NULL, PRIMARY KEY(scope,id)\n);\nCREATE TABLE IF NOT EXISTS mednova_serials_v1 (\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), serial_key text NOT NULL,\n receipt text NOT NULL, PRIMARY KEY(scope,serial_key)\n);\nCREATE TABLE IF NOT EXISTS mednova_audit_v1 (\n seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), id text NOT NULL,\n event text NOT NULL, at timestamptz NOT NULL, payload jsonb NOT NULL, UNIQUE(scope,id)\n);\nCREATE INDEX IF NOT EXISTS mednova_audit_recent_v1 ON mednova_audit_v1(scope,seq DESC);\nCREATE TABLE IF NOT EXISTS mednova_staff_v1 (\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), id text NOT NULL,\n badge text NOT NULL, active boolean NOT NULL, payload jsonb NOT NULL,\n PRIMARY KEY(scope,id), UNIQUE(scope,badge)\n);\nCREATE TABLE IF NOT EXISTS mednova_departments_v1 (\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), id text NOT NULL,\n payload jsonb NOT NULL, PRIMARY KEY(scope,id)\n);\nCREATE TABLE IF NOT EXISTS mednova_par_v1 (\n scope text NOT NULL REFERENCES mednova_namespace_v1(scope), product_id text NOT NULL,\n location text NOT NULL, min_quantity integer NOT NULL CHECK(min_quantity>0),\n PRIMARY KEY(scope,product_id,location)\n);\nCREATE INDEX IF NOT EXISTS mednova_audit_event_v1 ON mednova_audit_v1(scope,event,at);\nCREATE TABLE IF NOT EXISTS mednova_rate_v1 (\n scope text NOT NULL, key text NOT NULL, hits integer NOT NULL,\n until timestamptz NOT NULL, PRIMARY KEY(scope,key)\n);\n";
 // Version 2 added the staff and department tables, version 3 reorder levels and an audit
-// index for period reports. Each is created only if missing, so starting this release on an
+// index for period reports, version 4 the attempt counters shared by all server instances. Each is created only if missing, so starting this release on an
 // older database adds them without touching existing data.
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 /** The most audit events a period report reads; beyond that it says it is incomplete. */
 export const REPORT_EVENT_LIMIT = 20000;
 export function makeStore({
   connectionString = process.env.DATABASE_URL,
-  scope = 'demo-local',
-  demo = true,
+  scope,
   pool: provided,
   pins = serverPins,
 } = {}) {
+  if (!scope) throw new Error('A data scope is required.');
   if (!provided && !connectionString)
     throw new Error('DATABASE_URL is required; no SQLite or in-memory fallback.');
   const url = provided ? null : new URL(connectionString);
@@ -103,35 +100,9 @@ export function makeStore({
       initialized = transaction(async c => {
         await c.query('SELECT pg_advisory_xact_lock(78431921)');
         await c.query(SCHEMA);
-        const first = await c.query(
-          'INSERT INTO mednova_namespace_v1(scope) VALUES($1) ON CONFLICT DO NOTHING RETURNING scope',
-          [scope],
-        );
-        if (first.rowCount && demo)
-          for (const b of newState(true, pins).stock) await writeBatch(c, b);
-        // Demo scopes created before staff existed get the sample staff and departments once.
-        const staff = await c.query('SELECT 1 FROM mednova_staff_v1 WHERE scope=$1 LIMIT 1', [
+        await c.query('INSERT INTO mednova_namespace_v1(scope) VALUES($1) ON CONFLICT DO NOTHING', [
           scope,
         ]);
-        if (demo && !staff.rowCount) {
-          for (const x of seedStaff(pins)) await writeStaff(c, x);
-          for (const d of seedDepartments()) await writeDepartment(c, d);
-        }
-        // Demo scopes created before administrator sign-in: the demo pharmacist administers.
-        if (demo)
-          await c.query(
-            "UPDATE mednova_staff_v1 SET payload = jsonb_set(payload, '{canAdmin}', 'true') WHERE scope=$1 AND id='DEMO-PHARM' AND NOT (payload ? 'canAdmin') AND NOT EXISTS (SELECT 1 FROM mednova_staff_v1 WHERE scope=$1 AND payload->>'canAdmin' = 'true')",
-            [scope],
-          );
-        // Likewise demo scopes created before reorder levels existed.
-        const par = await c.query('SELECT 1 FROM mednova_par_v1 WHERE scope=$1 LIMIT 1', [scope]);
-        if (demo && !par.rowCount) {
-          const products = await c.query('SELECT id FROM mednova_products_v1 WHERE scope=$1', [
-            scope,
-          ]);
-          const known = new Set(products.rows.map(r => r.id));
-          for (const x of seedPar()) if (known.has(x.productId)) await writePar(c, x);
-        }
       }).catch(e => {
         initialized = undefined;
         throw e;
@@ -223,16 +194,6 @@ export function makeStore({
         if (!e?.persist) throw e;
         refusal = e;
       }
-      if (
-        demo &&
-        (s.stock.length > 500 ||
-          Object.keys(s.sessions).length > 1000 ||
-          Object.keys(s.serials).length > 10000 ||
-          s.staff.length > 200 ||
-          s.departments.length > 100 ||
-          s.par.length > 500)
-      )
-        throw new SafetyError('INVALID', 'بلغت النسخة التجريبية حد التخزين.');
       for (const b of s.stock) if (before.get(b.id) !== JSON.stringify(b)) await writeBatch(c, b);
       for (const x of s.staff)
         if (staffBefore.get(x.id) !== JSON.stringify(x)) await writeStaff(c, x);
@@ -273,10 +234,25 @@ export function makeStore({
     if (out.refusal) throw out.refusal;
     return out.result;
   }
+  /**
+   * Count one attempt at `key` and return how many there were in the current window. The
+   * count lives in the database, so every server instance (serverless included) shares it.
+   */
+  async function hit(key, windowMs) {
+    await initialize();
+    const r = await pool.query(
+      "INSERT INTO mednova_rate_v1(scope,key,hits,until) VALUES($1,$2,1,now() + $3 * interval '1 millisecond') ON CONFLICT(scope,key) DO UPDATE SET hits = CASE WHEN mednova_rate_v1.until < now() THEN 1 ELSE mednova_rate_v1.hits + 1 END, until = CASE WHEN mednova_rate_v1.until < now() THEN excluded.until ELSE mednova_rate_v1.until END RETURNING hits",
+      [scope, key, windowMs],
+    );
+    // Now and then, clear windows that ended long ago.
+    if (Math.random() < 0.02)
+      await pool.query("DELETE FROM mednova_rate_v1 WHERE until < now() - interval '1 day'");
+    return r.rows[0].hits;
+  }
   async function health() {
     await initialize();
     const r = await pool.query('SELECT 1 AS ok');
     return { ok: r.rows[0]?.ok === 1, database: 'postgresql', schemaVersion: SCHEMA_VERSION };
   }
-  return { initialize, transact, health, pins, close: () => pool.end() };
+  return { initialize, transact, health, hit, pins, close: () => pool.end() };
 }

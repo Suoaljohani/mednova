@@ -52,33 +52,6 @@ export const publicStaff = x => ({
 export const activeDepartments = s =>
   s.departments.filter(d => d.active).map(({ id, name }) => ({ id, name }));
 
-export function seedStaff(pins) {
-  if (!pins?.hashPin) throw new Error('PIN hashing is required to seed demo staff.');
-  return [
-    ['DEMO-NURSE', 'ممرضة تجريبية', 'nurse', true, false, '2468'],
-    ['DEMO-PHARM', 'صيدلي تجريبي', 'pharmacist', true, true, '1357'],
-    ['DEMO-TECH', 'فني صيدلية تجريبي', 'technician', false, false, '9024'],
-  ].map(([id, name, role, canVerify, canAdmin, pin]) => ({
-    id,
-    name,
-    role,
-    canVerify,
-    canAdmin,
-    badge: 'MNS-' + id,
-    pinHash: pins.hashPin(pin),
-    active: true,
-    failed: 0,
-    lockedUntil: 0,
-  }));
-}
-export const seedDepartments = () =>
-  [
-    ['ER', 'الطوارئ'],
-    ['ICU', 'العناية المركزة'],
-    ['MED', 'الباطنة'],
-    ['SURG', 'الجراحة'],
-  ].map(([id, name]) => ({ id, name, active: true }));
-
 /** Check a badge and PIN. Wrong PINs are counted and lock the badge; that count is kept. */
 export function authenticate(s, badge, pin, pins, log) {
   const staff = s.staff.find(x => x.badge === normalizeBadge(badge));
@@ -319,4 +292,63 @@ export function endAdmin(s, actor, log) {
     log('ADMIN_LOGOUT', { actor: actor.client, staffId: x.staffId, staffName: x.name });
   }
   return { ok: true };
+}
+
+// Scan stations. An administrator enrolls a device from that device; it then holds a signed
+// cookie naming its record here. The record is checked on every request, so revoking it (a
+// lost tablet, a retired PC) stops the device at once, whatever its cookie says.
+export const STATION_DAYS = 180;
+const STATION_NAME = /^[\p{L}\p{N} ._()-]{2,40}$/u;
+
+export function enrollStation(s, p, actor, log) {
+  const name = clean(p.name);
+  if (!STATION_NAME.test(name)) fail('INVALID', 'أدخل اسماً واضحاً للمحطة (مثل: الطوارئ ١).');
+  const now = Date.now();
+  if (
+    Object.values(s.sessions).some(
+      x => x.kind === 'station' && x.name === name && x.location === actor.location,
+    )
+  )
+    fail('DUPLICATE', 'توجد محطة بالاسم نفسه. اختر اسماً آخر أو ألغِ المحطة القديمة.');
+  const id = newId();
+  s.sessions[id] = {
+    kind: 'station',
+    name,
+    location: actor.location,
+    enrolledAt: new Date(now).toISOString(),
+    until: now + STATION_DAYS * 86400000,
+  };
+  log('STATION_ENROLL', { actor: actor.id, stationId: id, stationName: name });
+  return { station: { id, name }, days: STATION_DAYS };
+}
+
+export function revokeStation(s, p, actor, log) {
+  const id = clean(p.id),
+    x = s.sessions[id];
+  if (x?.kind !== 'station') fail('UNKNOWN', 'المحطة غير موجودة.');
+  delete s.sessions[id];
+  // Anyone signed in at that station, and any dispense in progress there, ends with it.
+  for (const [k, v] of Object.entries(s.sessions)) if (v.actor === id) delete s.sessions[k];
+  log('STATION_REVOKE', { actor: actor.id, stationId: id, stationName: x.name });
+  return { ok: true };
+}
+
+export const listStations = s =>
+  Object.entries(s.sessions)
+    .filter(([, x]) => x.kind === 'station')
+    .map(([id, x]) => ({
+      id,
+      name: x.name,
+      location: x.location,
+      enrolledAt: x.enrolledAt,
+      until: x.until,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+
+/** The station a kiosk request comes from, if it is still enrolled here. */
+export function requireStation(s, actor) {
+  const x = s.sessions[clean(actor.station)];
+  if (x?.kind !== 'station' || x.location !== actor.location || !(x.until > Date.now()))
+    fail('AUTH', 'هذا الجهاز غير مسجل كمحطة صرف، أو ألغت الإدارة تسجيله.');
+  return { name: x.name };
 }

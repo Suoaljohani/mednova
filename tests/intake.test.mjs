@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { newState, processRequest } from '../public/engine.mjs';
+import { fixtureState } from './fixtures.mjs';
 import { adminSession, pins } from './helpers.mjs';
-const admin = { id: 'admin', role: 'admin', location: 'MAIN', demo: true },
+const admin = { id: 'admin', role: 'admin', location: 'MAIN' },
   kiosk = { ...admin, role: 'kiosk' };
 function checkdigit(s) {
   let sum = 0;
@@ -28,7 +29,7 @@ const call = (s, a, p, x = admin) => processRequest(s, a, p, adminSession(s, x))
   receive = (s, r = raw(), d = details, q = 1, id = randomUUID()) =>
     call(s, 'receive', { raw: r, details: d, quantity: q, requestId: id });
 test('unknown GS1 extracts expiry lot and GTIN, then creates approved record', () => {
-  let s = newState(false),
+  let s = newState(),
     v = call(s, 'intake-lookup', { raw: raw() });
   assert.equal(v.kind, 'new');
   assert.equal(v.scan.expiry, '2030-12-31');
@@ -39,7 +40,7 @@ test('unknown GS1 extracts expiry lot and GTIN, then creates approved record', (
   assert.equal(s.stock[0].lasa, true);
 });
 test('known GTIN new lot reuses product metadata and defaults to unapproved', () => {
-  let s = newState(false);
+  let s = newState();
   receive(s);
   let v = call(s, 'intake-lookup', { raw: raw('LOT2', 'S2') });
   assert.equal(v.kind, 'product');
@@ -50,7 +51,7 @@ test('known GTIN new lot reuses product metadata and defaults to unapproved', ()
   assert.equal(s.stock[1].lasa, true);
 });
 test('existing batch increments, repeated request returns same receipt, serial duplicate blocked', () => {
-  let s = newState(false);
+  let s = newState();
   receive(s);
   let id = randomUUID(),
     a = receive(s, raw('LOT1', 'S2'), {}, 1, id),
@@ -63,14 +64,14 @@ test('existing batch increments, repeated request returns same receipt, serial d
   );
 });
 test('GTIN alone needs manually verified lot and expiry, then increments rather than overwrites', () => {
-  let s = newState(false);
+  let s = newState();
   receive(s);
   let r = receive(s, g, { lot: 'LOT1', expiry: '2030-12-31' }, 3);
   assert.equal(r.remaining, 4);
   assert.equal(s.stock.length, 1);
 });
 test('serialized pack is exactly one and unauthorized actors cannot receive', () => {
-  let s = newState(false);
+  let s = newState();
   assert.throws(
     () => receive(s, raw(), details, 2),
     e => e.code === 'INVALID',
@@ -85,17 +86,17 @@ test('serialized pack is exactly one and unauthorized actors cannot receive', ()
   );
 });
 test('internal known batch adds quantity; expired or held refuses receipt', () => {
-  let s = newState(true, pins),
-    r = receive(s, 'DEMO-NS-A', {}, 3);
+  let s = fixtureState(pins),
+    r = receive(s, 'MN-NS-A', {}, 3);
   assert.equal(r.remaining, 11);
   s.stock.find(x => x.id === 'NS-A').status = 'held';
   assert.throws(
-    () => receive(s, 'DEMO-NS-A', {}, 1),
+    () => receive(s, 'MN-NS-A', {}, 1),
     e => e.code === 'BLOCKED',
   );
 });
 test('approval needs explicit review; unknown or partial metadata is never guessed', () => {
-  let s = newState(false);
+  let s = newState();
   assert.throws(
     () => receive(s, raw(), { ...details, reviewed: false }),
     e => e.code === 'INVALID',

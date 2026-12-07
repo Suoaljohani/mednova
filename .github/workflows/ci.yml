@@ -38,10 +38,3 @@ jobs:
         run: npm run test:db
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mednova_test
-      - name: Standalone preview is up to date
-        run: |
-          npm run build:preview
-          git diff --exit-code -- MedNova-Preview.html || {
-            echo "::error::MedNova-Preview.html is stale. Run npm run build:preview and commit it."
-            exit 1
-          }

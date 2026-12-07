@@ -1,5 +1,4 @@
 import { SafetyError, today } from './core.mjs';
-import { newState, processRequest } from './engine.mjs';
 import { inventoryAnalytics } from './analytics.mjs';
 import { mountAssetLibrary } from './asset-library.mjs';
 import { mountOperations } from './operations.mjs';
@@ -14,8 +13,7 @@ const view = new URLSearchParams(location.search).get('view'),
   analyticsMode = view === 'analytics' && adminMode,
   assetsMode = view === 'assets' && adminMode,
   operationsMode = view === 'operations' && adminMode;
-// The standalone preview inlines images; the served app uses the relative path as is.
-const assetSrc = path => globalThis.MEDNOVA_PREVIEW_ASSETS?.[path] ?? path;
+const assetSrc = path => path;
 // Hide reference images that fail to load. Inline onerror= handlers are blocked by the CSP.
 document.addEventListener(
   'error',
@@ -43,16 +41,6 @@ let info = null,
   editing = null,
   editingStaff = null,
   editingDepartment = null;
-const staticDemo =
-  Boolean(window.MEDNOVA_STATIC_DEMO) ||
-  location.protocol === 'file:' ||
-  new URLSearchParams(location.search).get('demo') === '1';
-const key = 'mednova.demo.v2';
-// The browser-only preview keeps PINs in local storage as is; the server always uses scrypt.
-const previewPins = {
-  hashPin: pin => 'preview$' + pin,
-  verifyPin: (pin, hash) => hash === 'preview$' + pin,
-};
 // The staff member signed in at this station (per browser tab).
 const operatorKey = 'mednova.operator.v1';
 const OPERATOR_ACTIONS = new Set(['scan', 'cancel', 'check', 'take', 'staff-logout']);
@@ -91,72 +79,8 @@ const uid = () =>
 let intakeDraft = null,
   intakeBusy = false,
   intakeRetry = null;
-let demoState = null;
-function loadDemo() {
-  try {
-    let s = localStorage.getItem(key);
-    if (s) {
-      s = JSON.parse(s);
-      // Saved before administrator sign-in existed: the demo pharmacist administers.
-      if (!s.staff?.some(x => x.canAdmin)) {
-        const pharm = s.staff?.find(x => x.id === 'DEMO-PHARM');
-        if (pharm) pharm.canAdmin = true;
-      }
-      return s;
-    }
-  } catch {}
-  return demoState || newState(true, previewPins);
-}
-// Preview only: the administrator session token, kept for this browser tab.
-const adminKey = 'mednova.admin.v1';
-let previewAdmin = null;
-try {
-  previewAdmin = sessionStorage.getItem(adminKey);
-} catch {}
-function setPreviewAdmin(token) {
-  previewAdmin = token;
-  try {
-    if (token) sessionStorage.setItem(adminKey, token);
-    else sessionStorage.removeItem(adminKey);
-  } catch {}
-}
-demoState = staticDemo ? loadDemo() : null;
 async function api(action, p = {}) {
   if (OPERATOR_ACTIONS.has(action) && operator) p = { ...p, operator: operator.token };
-  if (staticDemo) {
-    const work = () => {
-      demoState = loadDemo();
-      const base = { id: 'demo-device', location: 'MAIN', demo: true };
-      let actor = adminMode
-        ? { ...base, role: 'admin', session: previewAdmin, client: 'demo-device' }
-        : { ...base, role: 'kiosk' };
-      // The same sign-in, whoami and sign-out the server performs.
-      let step = action;
-      if (action === 'admin-login') {
-        if (p.badge === undefined)
-          throw new SafetyError('AUTH', 'النسخة التجريبية تستخدم بطاقة المسؤول.');
-        step = 'admin-signin';
-        actor = { ...base, role: 'signin' };
-      } else if (action === 'logout') step = 'admin-signout';
-      else if (action === 'status') step = 'admin-whoami';
-      // Some refusals still change state (a wrong PIN is counted): save, then refuse.
-      let result, refusal;
-      try {
-        result = processRequest(demoState, step, p, actor, previewPins);
-        if (step === 'admin-signin') setPreviewAdmin(result.session);
-        if (step === 'admin-signout') setPreviewAdmin(null);
-      } catch (e) {
-        if (!e?.persist) throw e;
-        refusal = e;
-      }
-      try {
-        localStorage.setItem(key, JSON.stringify(demoState));
-      } catch {}
-      if (refusal) throw refusal;
-      return JSON.parse(JSON.stringify(result));
-    };
-    return navigator.locks ? navigator.locks.request(key, work) : work();
-  }
   try {
     const res = await fetch('/api/' + action, {
       method: 'POST',
@@ -188,16 +112,27 @@ function toast(msg, red = false) {
   toastTimer = setTimeout(() => el.remove(), 5000);
 }
 function setMode() {
-  const demo = info?.mode === 'demo';
-  modeEl.textContent = demo ? 'بيئة تجريبية' : info?.authorized ? 'محطة صرف' : 'غير متصل';
-  banner.classList.toggle('live', !!info?.authorized && !demo);
-  banner.textContent = demo
-    ? 'وضع تجريبي • بيانات افتراضية وتصنيفات خطورة لأغراض الاختبار فقط • لا يستخدم سريرياً'
-    : info?.authorized
-      ? 'محطة مساندة للتحقق • اتبع الوصفة وسياسة سلامة الدواء المعتمدة'
-      : 'الاتصال أو تهيئة الجهاز مطلوبة قبل تسجيل أي عملية';
-  document.querySelector('#admin-link').href = staticDemo ? '?demo=1&admin=1' : '?admin=1';
-  document.querySelector('.brand').href = staticDemo ? '?demo=1' : './';
+  modeEl.textContent = info?.station
+    ? 'محطة: ' + info.station.name
+    : info?.admin
+      ? 'الإدارة'
+      : info?.authorized
+        ? 'محطة صرف'
+        : !info || info.offline
+          ? 'غير متصل'
+          : adminMode
+            ? 'لم يُسجَّل الدخول'
+            : 'جهاز غير مسجل';
+  banner.classList.toggle('live', !!info?.authorized);
+  banner.textContent = info?.authorized
+    ? 'محطة مساندة للتحقق • اتبع الوصفة وسياسة سلامة الدواء المعتمدة'
+    : info?.offline
+      ? 'تعذر الاتصال بالنظام؛ لا يُسجَّل أي إخراج حتى يعود الاتصال'
+      : adminMode
+        ? 'سجّل الدخول ببطاقتك قبل أي تعديل'
+        : 'هذا الجهاز غير مسجل كمحطة صرف بعد';
+  document.querySelector('#admin-link').href = '?admin=1';
+  document.querySelector('.brand').href = './';
 }
 const rail = () =>
   `<aside class="rail"><div class="shelf-panel"><div class="shelf-content"><span class="eyebrow">MEDICATION SAFETY</span><h2>كل عبوة.<br>خطوة أكثر أماناً.</h2><p>تحقق من الدواء والتشغيلة قبل تسجيل إخراجها من المخزون.</p><div class="shelf-meta">${icon('box')} <span>الموقع: ${esc(info?.location || 'MAIN')}</span></div></div></div><div class="protocol"><h3>طبقات الحماية</h3><div class="protocol-row"><span class="picon">${icon('scan')}</span><span><b>التحقق من التشغيلة</b><small>هوية الدواء والصلاحية</small></span></div><div class="protocol-row"><span class="picon red">${icon('shield')}</span><span><b>تأكيد مزدوج</b><small>LASA / High Alert</small></span></div><div class="protocol-row"><span class="picon amber">${icon('clock')}</span><span><b>الأقرب انتهاءً أولاً</b><small>FEFO · الحد من الهدر</small></span></div></div></aside>`;
@@ -225,17 +160,9 @@ function signIn(note = '') {
   current = null;
   screen = 'signin';
   busy = false;
-  const demoStaff = [
-    ['MNS-DEMO-NURSE', '2468', 'ممرضة', 'تتحقق'],
-    ['MNS-DEMO-PHARM', '1357', 'صيدلي', 'يتحقق'],
-    ['MNS-DEMO-TECH', '9024', 'فني صيدلية', 'لا يتحقق'],
-  ];
   render(
     `<div class="scan-heading"><span class="eyebrow">تسجيل دخول الموظف</span><h1>سجّل دخولك<span class="accent-period">.</span></h1><p class="lead">امسح بطاقة الموظف، ثم أدخل رمزك السري.<br>يُسجَّل اسمك مع كل عملية صرف.</p></div><form id="signin" class="signin-form" autocomplete="off"><div class="field"><label for="badge">بطاقة الموظف</label><input id="badge" name="badge" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div><div class="field"><label for="pin">الرمز السري</label><input id="pin" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr"></div><div class="form-error" id="signin-error" role="alert">${esc(note)}</div><button class="primary">${icon('check')} دخول</button></form><p class="fine">تنتهي الجلسة تلقائياً بعد 10 دقائق دون استخدام. لا تشارك رمزك السري.</p>`,
     'idle signin-stage',
-    info?.mode === 'demo'
-      ? `<div class="demo-strip"><span>دخول تجريبي:</span>${demoStaff.map(([badge, pin, role, verify]) => `<button data-badge="${badge}" data-pin="${pin}">${role} · <span dir="ltr">${pin}</span> · ${verify}</button>`).join('')}</div>`
-      : '',
   );
   const form = document.querySelector('#signin');
   form.onsubmit = async e => {
@@ -267,14 +194,6 @@ function signIn(note = '') {
       form.pin.focus();
     }
   };
-  document.querySelectorAll('[data-badge]').forEach(
-    b =>
-      (b.onclick = () => {
-        form.badge.value = b.dataset.badge;
-        form.pin.value = b.dataset.pin;
-        form.requestSubmit();
-      }),
-  );
 }
 async function signOut(note = 'تم تسجيل الخروج.') {
   if (busy) return;
@@ -321,9 +240,6 @@ function ready() {
   render(
     `<div class="scan-heading"><span class="eyebrow">محطة المسح</span><h1>امسح الدواء<span class="accent-period">.</span></h1><p class="lead">تحقق من العبوة قبل تسجيل إخراجها.<br>وجّه قارئ الباركود نحو العبوة للبدء فوراً.</p></div><div class="scanner-visual" aria-hidden="true"><div class="ring"></div><div class="barcode">${bars}</div><div class="laser"></div><span class="scanner-code">GS1 · READY</span></div><span class="ready-label"><span class="dot"></span> جاهز لاستقبال المسح</span><form class="manual" id="manual">${icon('keyboard')}<input id="barcode" name="barcode" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="none" aria-label="إدخال باركود الدواء يدوياً" placeholder="Barcode / DataMatrix"><button type="submit">تحقق</button></form><p class="manual-note">لا تحتاج للضغط على أي زر عند استخدام قارئ الباركود</p><a href="?view=about" class="learn-link">عن MedNova <span aria-hidden="true">↗</span></a>`,
     'idle',
-    info?.mode === 'demo'
-      ? `<div class="demo-strip"><span>اختبار سريع:</span><button data-demo="DEMO-NS-A">دواء عادي</button><button data-demo="DEMO-D10-A">تأكيد مزدوج</button><button data-demo="DEMO-D5-B">صلاحية أقرب</button><button data-demo="DEMO-D5-A">التشغيلة الأقرب</button></div>`
-      : '',
   );
   document.querySelector('#manual').addEventListener('submit', e => {
     e.preventDefault();
@@ -332,12 +248,11 @@ function ready() {
   document
     .querySelector('#barcode')
     .addEventListener('pointerdown', e => (e.target.inputMode = 'text'));
-  document.querySelectorAll('[data-demo]').forEach(b => (b.onclick = () => scan(b.dataset.demo)));
 }
 function showResult() {
   screen = 'result';
   const { batch: b, earlier: e, required: r, step = 0 } = current;
-  const productImage = current.assetImage || (b.gtin ? '' : info?.mode === 'demo' ? b.image : '');
+  const productImage = current.assetImage || '';
   const red = r > 0;
   const risk = [b.lasa ? 'LASA' : null, b.highAlert ? 'HIGH ALERT' : null]
     .filter(Boolean)
@@ -349,7 +264,6 @@ function showResult() {
   ]
     .filter(Boolean)
     .join('');
-  const demo = info?.mode === 'demo';
   const riskAr = [b.highAlert && 'دواء عالي الخطورة', b.lasa && 'متشابه الاسم أو الشكل']
     .filter(Boolean)
     .join(' · ');
@@ -366,7 +280,7 @@ function showResult() {
   } else if (red && step === 0) {
     alert = `<div class="alert" role="alert"><h2>${icon('alert')} التحقق الأول من الدواء</h2><p>راجع الاسم والتركيز والشكل الدوائي على العبوة وقارنها بالطلب المعتمد.</p><div class="steps" aria-label="خطوة 1 من 2"><span class="step done"></span><span class="step"></span></div><b>التأكيد 1 من 2 · ${esc(operator?.staff.name || '')}</b></div>`;
   } else if (red && step === 1) {
-    alert = `<div class="alert" role="alert"><h2>${icon('shield')} التحقق المستقل: موظف آخر</h2><p>يقارن موظف آخر مخوّل العبوة الفعلية بالطلب المعتمد، ثم يمسح بطاقته ويدخل رمزه السري. لا يستطيع المشغّل إكمال هذه الخطوة بنفسه.</p><div class="steps" aria-label="خطوة 2 من 2"><span class="step done"></span><span class="step done"></span></div><div class="verifier-fields"><div class="field"><label for="verifier-badge">بطاقة المراجع</label><input id="verifier-badge" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false"></div><div class="field"><label for="verifier-pin">رمز المراجع</label><input id="verifier-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr"></div></div>${demo ? `<div class="demo-inline"><span>مراجع تجريبي:</span><button type="button" data-verifier="MNS-DEMO-PHARM" data-pin="1357">صيدلي</button><button type="button" data-verifier="MNS-DEMO-NURSE" data-pin="2468">ممرضة</button><button type="button" data-verifier="MNS-DEMO-TECH" data-pin="9024">فني (غير مخوّل)</button></div>` : ''}<b>التأكيد 2 من 2</b></div>`;
+    alert = `<div class="alert" role="alert"><h2>${icon('shield')} التحقق المستقل: موظف آخر</h2><p>يقارن موظف آخر مخوّل العبوة الفعلية بالطلب المعتمد، ثم يمسح بطاقته ويدخل رمزه السري. لا يستطيع المشغّل إكمال هذه الخطوة بنفسه.</p><div class="steps" aria-label="خطوة 2 من 2"><span class="step done"></span><span class="step done"></span></div><div class="verifier-fields"><div class="field"><label for="verifier-badge">بطاقة المراجع</label><input id="verifier-badge" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false"></div><div class="field"><label for="verifier-pin">رمز المراجع</label><input id="verifier-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr"></div></div><b>التأكيد 2 من 2</b></div>`;
   } else if (red) {
     alert = `<div class="alert verified" role="status"><h2>${icon('check')} اكتمل التحقق المستقل</h2><p>تحقق <b>${esc(current.verifier?.name || 'موظف آخر')}</b> من العبوة ببطاقته ورمزه السري.</p></div>`;
   }
@@ -401,14 +315,6 @@ function showResult() {
   document.querySelector('#cancel').onclick = cancel;
   document.querySelector('#check')?.addEventListener('click', check);
   document.querySelector('#take')?.addEventListener('click', take);
-  document.querySelectorAll('[data-verifier]').forEach(
-    b =>
-      (b.onclick = () => {
-        document.querySelector('#verifier-badge').value = b.dataset.verifier;
-        document.querySelector('#verifier-pin').value = b.dataset.pin;
-        check();
-      }),
-  );
 }
 function message(title, msg, kind = 'error', receipt = null) {
   screen = kind;
@@ -628,12 +534,7 @@ document.addEventListener('visibilitychange', () => {
 function adminSignIn(note = '') {
   screen = 'auth';
   adminBar();
-  const demo = info?.mode === 'demo';
-  app.innerHTML = `<section class="stage admin-signin" style="width:min(100%,600px)"><div class="stage-inner"><span class="eyebrow">دخول الإدارة</span><h1>إدارة المخزون</h1><p class="notice">ادخل ببطاقتك ورمزك السري. يُسجَّل اسمك مع كل تعديل في المخزون والموظفين والأقسام.</p><form id="admin-signin" class="signin-form" autocomplete="off"><div class="field"><label for="admin-badge">بطاقة المسؤول</label><input id="admin-badge" name="badge" dir="ltr" autocapitalize="characters" spellcheck="false" required></div><div class="field"><label for="admin-pin">الرمز السري</label><input id="admin-pin" name="pin" type="password" inputmode="numeric" maxlength="8" dir="ltr" required></div><div id="auth-error" class="form-error" role="alert">${esc(note)}</div><button class="primary" style="width:100%">${icon('check')} دخول الإدارة</button></form>${demo ? `<div class="demo-inline"><span>دخول تجريبي:</span><button type="button" id="demo-admin">صيدلي تجريبي · <span dir="ltr">1357</span></button></div>` : ''}<p class="fine">تنتهي الجلسة بعد 30 دقيقة دون استخدام، وبعد 8 ساعات في كل الأحوال.</p>${
-    demo
-      ? ''
-      : `<details class="shared-key"><summary>الدخول بالرمز المشترك (إعداد أولي أو طوارئ)</summary><form id="key-signin" autocomplete="off"><p class="fine">قبل تعيين أي مسؤول ببطاقة، يُستخدم الرمز المشترك مرة واحدة لإضافة المسؤولين. بعدها يُقبل للطوارئ فقط: يلزم السبب، وتنتهي الجلسة خلال ساعة، ويُعلَّم كل سجل بأنه دخول طارئ.</p><div class="field"><label for="secret">رمز الإدارة المشترك</label><input id="secret" name="secret" type="password" autocomplete="current-password" required></div><div class="field"><label for="key-name">اسمك الكامل</label><input id="key-name" name="name" required maxlength="80"></div><div class="field"><label for="key-reason">سبب الدخول الطارئ</label><input id="key-reason" name="reason" maxlength="200"></div><div id="key-error" class="form-error" role="alert"></div><button class="secondary" style="width:100%">دخول بالرمز المشترك</button></form></details>`
-  }</div></section>`;
+  app.innerHTML = `<section class="stage admin-signin" style="width:min(100%,600px)"><div class="stage-inner"><span class="eyebrow">دخول الإدارة</span><h1>إدارة المخزون</h1><p class="notice">ادخل ببطاقتك ورمزك السري. يُسجَّل اسمك مع كل تعديل في المخزون والموظفين والأقسام.</p><form id="admin-signin" class="signin-form" autocomplete="off"><div class="field"><label for="admin-badge">بطاقة المسؤول</label><input id="admin-badge" name="badge" dir="ltr" autocapitalize="characters" spellcheck="false" required></div><div class="field"><label for="admin-pin">الرمز السري</label><input id="admin-pin" name="pin" type="password" inputmode="numeric" maxlength="8" dir="ltr" required></div><div id="auth-error" class="form-error" role="alert">${esc(note)}</div><button class="primary" style="width:100%">${icon('check')} دخول الإدارة</button></form><p class="fine">تنتهي الجلسة بعد 30 دقيقة دون استخدام، وبعد 8 ساعات في كل الأحوال.</p>${`<details class="shared-key"><summary>الدخول بالرمز المشترك (إعداد أولي أو طوارئ)</summary><form id="key-signin" autocomplete="off"><p class="fine">قبل تعيين أي مسؤول ببطاقة، يُستخدم الرمز المشترك مرة واحدة لإضافة المسؤولين. بعدها يُقبل للطوارئ فقط: يلزم السبب، وتنتهي الجلسة خلال ساعة، ويُعلَّم كل سجل بأنه دخول طارئ.</p><div class="field"><label for="secret">رمز الإدارة المشترك</label><input id="secret" name="secret" type="password" autocomplete="current-password" required></div><div class="field"><label for="key-name">اسمك الكامل</label><input id="key-name" name="name" required maxlength="80"></div><div class="field"><label for="key-reason">سبب الدخول الطارئ</label><input id="key-reason" name="reason" maxlength="200"></div><div id="key-error" class="form-error" role="alert"></div><button class="secondary" style="width:100%">دخول بالرمز المشترك</button></form></details>`}</div></section>`;
   const go = async (p, errorEl) => {
     try {
       await api('admin-login', p);
@@ -647,9 +548,6 @@ function adminSignIn(note = '') {
     e.preventDefault();
     go({ badge: form.badge.value.trim(), pin: form.pin.value }, '#auth-error');
   };
-  document
-    .querySelector('#demo-admin')
-    ?.addEventListener('click', () => go({ badge: 'MNS-DEMO-PHARM', pin: '1357' }, '#auth-error'));
   const key = document.querySelector('#key-signin');
   if (key)
     key.onsubmit = e => {
@@ -680,17 +578,9 @@ function adminBar() {
 }
 function authForm(role) {
   if (role === 'admin') return adminSignIn();
+  // An unregistered device: only an administrator, signed in on this device, can register it.
   screen = 'auth';
-  app.innerHTML = `<section class="stage" style="width:min(100%,560px)"><div class="stage-inner"><span class="eyebrow">تهيئة الجهاز</span><h1>تهيئة محطة المسح</h1><p class="notice">تهيئة الجهاز مرة واحدة بواسطة مسؤول مخوّل، ثم يفتح مباشرة دون تسجيل دخول يومي.</p><form id="auth-form"><div class="field"><label for="secret">رمز تهيئة الجهاز</label><input id="secret" type="password" autocomplete="current-password" required></div><div id="auth-error" class="form-error" role="alert"></div><button class="primary" style="width:100%">تفعيل المحطة</button></form></div></section>`;
-  document.querySelector('#auth-form').onsubmit = async e => {
-    e.preventDefault();
-    try {
-      await api('enroll', { secret: e.target.secret.value });
-      location.reload();
-    } catch (err) {
-      document.querySelector('#auth-error').textContent = err.message;
-    }
-  };
+  app.innerHTML = `<section class="stage" style="width:min(100%,600px)"><div class="stage-inner"><span class="eyebrow">تسجيل المحطة</span><h1>هذا الجهاز ليس محطة صرف بعد</h1><p class="notice">لا يُسمح بالمسح أو الصرف إلا من أجهزة سجّلتها الإدارة. ليسجّله مسؤول: يفتح «دخول الإدارة» على هذا الجهاز نفسه، ثم «المحطات» ← «سجّل هذا الجهاز». يبقى التسجيل 180 يوماً ما لم تلغه الإدارة.</p><a class="primary" style="width:100%" href="?admin=1#stations">${icon('shield')} دخول الإدارة لتسجيل الجهاز</a></div></section>`;
 }
 const adminFields = [
   ['productId', 'معرف الصنف', 'text'],
@@ -996,7 +886,7 @@ async function adminPage() {
         `<div class="field"><label for="${k}">${l}</label><input id="${k}" name="${k}" type="${t}" ${k === 'gtin' ? '' : 'required'} ${t === 'number' ? 'min="0" max="1000000" step="1"' : ''} value="${esc(x[k] ?? '')}"></div>`,
     )
     .join('');
-  app.innerHTML = `<div class="admin"><div class="admin-head"><div><span class="eyebrow">INVENTORY CONTROL</span><h1>إدارة المخزون</h1></div><div class="admin-actions"><a class="secondary" href="?admin=1&view=assets">${icon('box')} مكتبة الصور</a><a class="secondary" href="${operationsHref()}">${icon('check')} الجرد والسحب والتقارير</a><a class="secondary analytics-link" href="${analyticsHref()}">${icon('box')} التحليلات</a><a class="secondary" href="${staticDemo ? '?demo=1' : './'}">${icon('arrow')} محطة المسح</a></div></div>${d.lowStock?.length ? `<div class="ops-alert" role="status">${icon('alert')} عند حد إعادة الطلب أو أقل: ${d.lowStock.map(x => `${esc(x.nameAr)} (${esc(x.available)}/${esc(x.min)})`).join('، ')} · <a href="${operationsHref('par')}">عرض</a></div>` : ''}<section class="stage intake-stage"><div class="stage-inner"><div class="intake-top"><div><span class="eyebrow">SMART INTAKE / GS1</span><h2>استلام الأدوية بالباركود</h2><p class="notice">امسح العبوة أولاً. سيسترجع النظام بيانات الصنف والتشغيلة ويطلب الناقص فقط.</p></div><span class="picon">${icon('scan')}</span></div><form class="manual intake-scan" id="intake-scan"><span class="picon">${icon('scan')}</span><input id="intake-raw" name="raw" aria-label="باركود الاستلام" placeholder="GTIN / GS1 DataMatrix / MN-" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" inputmode="text"><button type="submit">قراءة</button></form><div class="intake-status" id="intake-status" role="status"><span class="dot"></span> جاهز للمسح • قارئ USB / Bluetooth</div><div id="intake-result"></div></div></section><details class="stage manual-admin" ${editing ? 'open' : ''}><summary>الإدخال اليدوي / تعديل تشغيلة</summary><div class="stage-inner"><h2 style="margin:0 0 12px">${editing ? 'تحديث تشغيلة' : 'إضافة تشغيلة'}</h2><p class="notice">تسجيل الاسم والتركيز والشكل والتشغيلة والصلاحية بدقة. لا يعتمد تصنيف الخطورة أو الصور إلا المسؤول الصيدلي.</p><form id="batch-form"><div class="fields">${fields}<div class="field"><label for="status">حالة التشغيلة</label><select id="status" name="status">${(x.status ===
+  app.innerHTML = `<div class="admin"><div class="admin-head"><div><span class="eyebrow">INVENTORY CONTROL</span><h1>إدارة المخزون</h1></div><div class="admin-actions"><a class="secondary" href="?admin=1&view=assets">${icon('box')} مكتبة الصور</a><a class="secondary" href="${operationsHref()}">${icon('check')} الجرد والسحب والتقارير</a><a class="secondary analytics-link" href="${analyticsHref()}">${icon('box')} التحليلات</a><a class="secondary" href="./">${icon('arrow')} محطة المسح</a></div></div>${d.lowStock?.length ? `<div class="ops-alert" role="status">${icon('alert')} عند حد إعادة الطلب أو أقل: ${d.lowStock.map(x => `${esc(x.nameAr)} (${esc(x.available)}/${esc(x.min)})`).join('، ')} · <a href="${operationsHref('par')}">عرض</a></div>` : ''}<section class="stage intake-stage"><div class="stage-inner"><div class="intake-top"><div><span class="eyebrow">SMART INTAKE / GS1</span><h2>استلام الأدوية بالباركود</h2><p class="notice">امسح العبوة أولاً. سيسترجع النظام بيانات الصنف والتشغيلة ويطلب الناقص فقط.</p></div><span class="picon">${icon('scan')}</span></div><form class="manual intake-scan" id="intake-scan"><span class="picon">${icon('scan')}</span><input id="intake-raw" name="raw" aria-label="باركود الاستلام" placeholder="GTIN / GS1 DataMatrix / MN-" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" inputmode="text"><button type="submit">قراءة</button></form><div class="intake-status" id="intake-status" role="status"><span class="dot"></span> جاهز للمسح • قارئ USB / Bluetooth</div><div id="intake-result"></div></div></section><details class="stage manual-admin" ${editing ? 'open' : ''}><summary>الإدخال اليدوي / تعديل تشغيلة</summary><div class="stage-inner"><h2 style="margin:0 0 12px">${editing ? 'تحديث تشغيلة' : 'إضافة تشغيلة'}</h2><p class="notice">تسجيل الاسم والتركيز والشكل والتشغيلة والصلاحية بدقة. لا يعتمد تصنيف الخطورة أو الصور إلا المسؤول الصيدلي.</p><form id="batch-form"><div class="fields">${fields}<div class="field"><label for="status">حالة التشغيلة</label><select id="status" name="status">${(x.status ===
   'recalled'
     ? [['recalled', 'مسحوبة · يُلغى السحب من شاشة العمليات']]
     : [
@@ -1007,9 +897,12 @@ async function adminPage() {
     .map(([v, l]) => `<option value="${v}" ${x.status === v ? 'selected' : ''}>${l}</option>`)
     .join(
       '',
-    )}</select></div><div class="field"><label for="image">صورة مرجعية</label><select id="image" name="image">${imgOptions.map(([v, l]) => `<option value="${v}" ${x.image === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div><div class="checks"><label><input name="lasa" type="checkbox" ${x.lasa ? 'checked' : ''}> LASA (متشابهة)</label><label><input name="highAlert" type="checkbox" ${x.highAlert ? 'checked' : ''}> High Alert</label><label><input name="approved" type="checkbox" ${x.approved ? 'checked' : ''}> اعتمدتها الصيدلية</label></div><div class="form-error" id="form-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon('check')} حفظ التشغيلة</button>${editing ? '<button type="button" class="secondary" id="clear-edit">إلغاء التعديل</button>' : ''}</div></form></div></details><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">التشغيلات المسجلة <span class="tag">${d.stock.length}</span></h2><div class="table-wrap"><table><thead><tr><th>الدواء</th><th>التشغيلة</th><th>الصلاحية</th><th>الكمية</th><th>الملصق</th><th>الحالة</th><th></th></tr></thead><tbody>${d.stock.map(b => `<tr><td>${esc(b.nameAr)} <small dir="ltr">${esc(b.strength)}</small></td><td dir="ltr">${esc(b.lot)}</td><td dir="ltr">${esc(b.expiry)}</td><td>${esc(b.quantity)}</td><td dir="ltr">${esc(b.code)}</td><td>${b.status === 'active' ? 'متاحة' : b.status === 'held' ? 'محجوزة' : 'مسحوبة'} ${b.approved ? '' : '· غير معتمدة'}</td><td><button data-edit="${esc(b.id)}">تعديل</button></td></tr>`).join('') || '<tr><td colspan="7">لا توجد تشغيلات</td></tr>'}</tbody></table></div></div></section><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">آخر العمليات</h2><div class="table-wrap"><table><thead><tr><th>الوقت</th><th>العملية</th><th>التشغيلة / المرجع</th><th>المتبقي</th><th>الموظف / القسم</th></tr></thead><tbody>${d.audit.map(a => `<tr><td dir="ltr">${esc(new Date(a.at).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh' }))}</td><td>${esc({ DISPENSE: 'إخراج عبوة', FEFO_BLOCK: 'منع FEFO', CHECK_1: 'التحقق الأول', CHECK_2: 'التحقق الثاني', BATCH_ADD: 'إضافة', BATCH_UPDATE: 'تعديل', RECEIVE: 'استلام مخزون', STAFF_LOGIN: 'دخول موظف', STAFF_LOGOUT: 'خروج موظف', STAFF_LOCKED: 'إيقاف بطاقة مؤقتاً', STAFF_ADD: 'إضافة موظف', STAFF_UPDATE: 'تعديل موظف', DEPARTMENT_ADD: 'إضافة قسم', DEPARTMENT_UPDATE: 'تعديل قسم', RECALL: 'سحب تشغيلة', RECALL_LIFT: 'إلغاء سحب', RECALL_BLOCK: 'منع صرف تشغيلة مسحوبة', STOCK_COUNT: 'تعديل بالجرد', STOCKTAKE: 'جرد', PAR_SET: 'حد إعادة الطلب', ADMIN_LOGIN: 'دخول الإدارة', ADMIN_LOGOUT: 'خروج الإدارة', ADMIN_BOOTSTRAP: 'إعداد أولي بالرمز المشترك', ADMIN_EMERGENCY: 'دخول طارئ بالرمز المشترك' }[a.event] || a.event)}</td><td dir="ltr">${esc(a.lot || a.batchId || '')}</td><td>${esc(a.remaining ?? '—')}</td><td>${esc(auditWho(a, d)) || '—'}</td></tr>`).join('') || '<tr><td colspan="5">لا توجد عمليات</td></tr>'}</tbody></table></div></div></section>${staffSection(d)}${departmentSection(d)}</div>`;
+    )}</select></div><div class="field"><label for="image">صورة مرجعية</label><select id="image" name="image">${imgOptions.map(([v, l]) => `<option value="${v}" ${x.image === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div><div class="checks"><label><input name="lasa" type="checkbox" ${x.lasa ? 'checked' : ''}> LASA (متشابهة)</label><label><input name="highAlert" type="checkbox" ${x.highAlert ? 'checked' : ''}> High Alert</label><label><input name="approved" type="checkbox" ${x.approved ? 'checked' : ''}> اعتمدتها الصيدلية</label></div><div class="form-error" id="form-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon('check')} حفظ التشغيلة</button>${editing ? '<button type="button" class="secondary" id="clear-edit">إلغاء التعديل</button>' : ''}</div></form></div></details><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">التشغيلات المسجلة <span class="tag">${d.stock.length}</span></h2><div class="table-wrap"><table><thead><tr><th>الدواء</th><th>التشغيلة</th><th>الصلاحية</th><th>الكمية</th><th>الملصق</th><th>الحالة</th><th></th></tr></thead><tbody>${d.stock.map(b => `<tr><td>${esc(b.nameAr)} <small dir="ltr">${esc(b.strength)}</small></td><td dir="ltr">${esc(b.lot)}</td><td dir="ltr">${esc(b.expiry)}</td><td>${esc(b.quantity)}</td><td dir="ltr">${esc(b.code)}</td><td>${b.status === 'active' ? 'متاحة' : b.status === 'held' ? 'محجوزة' : 'مسحوبة'} ${b.approved ? '' : '· غير معتمدة'}</td><td><button data-edit="${esc(b.id)}">تعديل</button></td></tr>`).join('') || '<tr><td colspan="7">لا توجد تشغيلات</td></tr>'}</tbody></table></div></div></section><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">آخر العمليات</h2><div class="table-wrap"><table><thead><tr><th>الوقت</th><th>العملية</th><th>التشغيلة / المرجع</th><th>المتبقي</th><th>الموظف / القسم</th></tr></thead><tbody>${d.audit.map(a => `<tr><td dir="ltr">${esc(new Date(a.at).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh' }))}</td><td>${esc({ DISPENSE: 'إخراج عبوة', FEFO_BLOCK: 'منع FEFO', CHECK_1: 'التحقق الأول', CHECK_2: 'التحقق الثاني', BATCH_ADD: 'إضافة', BATCH_UPDATE: 'تعديل', RECEIVE: 'استلام مخزون', STAFF_LOGIN: 'دخول موظف', STAFF_LOGOUT: 'خروج موظف', STAFF_LOCKED: 'إيقاف بطاقة مؤقتاً', STAFF_ADD: 'إضافة موظف', STAFF_UPDATE: 'تعديل موظف', DEPARTMENT_ADD: 'إضافة قسم', DEPARTMENT_UPDATE: 'تعديل قسم', RECALL: 'سحب تشغيلة', RECALL_LIFT: 'إلغاء سحب', RECALL_BLOCK: 'منع صرف تشغيلة مسحوبة', STOCK_COUNT: 'تعديل بالجرد', STOCKTAKE: 'جرد', PAR_SET: 'حد إعادة الطلب', ADMIN_LOGIN: 'دخول الإدارة', ADMIN_LOGOUT: 'خروج الإدارة', ADMIN_BOOTSTRAP: 'إعداد أولي بالرمز المشترك', ADMIN_EMERGENCY: 'دخول طارئ بالرمز المشترك', STATION_ENROLL: 'تسجيل محطة', STATION_REVOKE: 'إلغاء تسجيل محطة' }[a.event] || a.event)}</td><td dir="ltr">${esc(a.lot || a.batchId || '')}</td><td>${esc(a.remaining ?? '—')}</td><td>${esc(auditWho(a, d)) || '—'}</td></tr>`).join('') || '<tr><td colspan="5">لا توجد عمليات</td></tr>'}</tbody></table></div></div></section>${stationSection(d)}${staffSection(d)}${departmentSection(d)}</div>`;
   bindIntake();
   bindStaffAdmin(d);
+  bindStations();
+  if (location.hash === '#stations')
+    document.querySelector('#stations')?.scrollIntoView({ block: 'start' });
   document.querySelector('#batch-form').onsubmit = async e => {
     e.preventDefault();
     let f = e.target,
@@ -1051,11 +944,49 @@ function auditWho(a, d) {
       ? `المسؤول: ${a.adminName}${a.emergency ? ' (طارئ)' : a.sharedKey ? ' (رمز مشترك)' : ''}`
       : '',
     a.staffName || name(a.staffId),
+    a.stationName ? 'المحطة: ' + a.stationName : '',
     a.verifierName ? 'المراجع: ' + a.verifierName : '',
     a.departmentName,
   ]
     .filter(Boolean)
     .join(' · ');
+}
+function stationSection(d) {
+  const day = t => new Date(t).toLocaleDateString('en-GB', { timeZone: 'Asia/Riyadh' });
+  const rows = (d.stations || [])
+    .map(
+      x =>
+        `<tr><td>${esc(x.name)}</td><td dir="ltr">${esc(x.location)}</td><td dir="ltr">${esc(day(x.enrolledAt))}</td><td dir="ltr">${esc(day(x.until))}</td><td><button data-revoke-station="${esc(x.id)}" data-name="${esc(x.name)}">إلغاء التسجيل</button></td></tr>`,
+    )
+    .join('');
+  return `<section class="stage" id="stations"><div class="stage-inner"><span class="eyebrow">STATIONS / DEVICES</span><h2>محطات الصرف</h2><p class="notice">يُسمح بالمسح والصرف من الأجهزة المسجلة هنا فقط. لتسجيل جهاز: افتح هذه الصفحة على الجهاز نفسه وسجّل دخولك، ثم سمِّه واضغط «سجّل هذا الجهاز». ألغِ تسجيل أي جهاز مفقود أو مستبدل فوراً.</p><div class="table-wrap"><table><thead><tr><th>المحطة</th><th>الموقع</th><th>سُجّلت</th><th>ينتهي التسجيل</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5">لا توجد محطات مسجلة.</td></tr>'}</tbody></table></div><form id="station-form" class="admin-form inline-form" autocomplete="off"><div class="field"><label for="station-name">اسم هذا الجهاز</label><input id="station-name" name="name" required maxlength="40" placeholder="مثال: الطوارئ ١"></div><button class="primary" style="flex:none">${icon('scan')} سجّل هذا الجهاز كمحطة</button><div class="form-error" id="station-error" role="alert"></div></form></div></section>`;
+}
+function bindStations() {
+  document.querySelector('#station-form').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const r = await api('station-enroll', { name: e.target.elements.name.value });
+      toast(`سُجّل هذا الجهاز: «${r.station.name}». افتح «محطة المسح» للبدء.`);
+      await adminPage();
+      document.querySelector('#stations')?.scrollIntoView({ block: 'start' });
+    } catch (err) {
+      document.querySelector('#station-error').textContent = err.message;
+    }
+  };
+  document.querySelectorAll('[data-revoke-station]').forEach(
+    b =>
+      (b.onclick = async () => {
+        if (!confirm(`إلغاء تسجيل «${b.dataset.name}»؟ يتوقف الجهاز عن الصرف فوراً.`)) return;
+        try {
+          await api('station-revoke', { id: b.dataset.revokeStation });
+          toast('أُلغي تسجيل المحطة.');
+          await adminPage();
+          document.querySelector('#stations')?.scrollIntoView({ block: 'start' });
+        } catch (err) {
+          toast(err.message, true);
+        }
+      }),
+  );
 }
 function staffSection(d) {
   const x = editingStaff || { role: 'nurse', canVerify: false, active: true };
@@ -1148,7 +1079,7 @@ function showAbout() {
   screen = 'about';
   document.body.classList.add('about-mode');
   app.setAttribute('aria-busy', 'false');
-  app.innerHTML = `<div class="pagewrap about-wrap"><section class="experience-hero"><div class="hero-copy"><span class="hero-kicker"><i></i> ALHADITHAH GENERAL HOSPITAL · MEDNOVA</span><h1>سلامة الدواء.<br><em>في كل عبوة.</em></h1><p>رحلة أكثر وضوحاً من استلام الدواء إلى التحقق قبل إخراجه. منصة مساندة تجمع قراءة الباركود، والتحقق من الخطورة، وأولوية الصلاحية في تجربة واحدة.</p><div class="hero-actions"><a class="hero-cta" href="./">${icon('scan')} افتح محطة المسح</a><a class="hero-secondary" href="#journey">اكتشف الرحلة ↓</a></div><div class="hero-note">نسخة تجريبية · لا تستخدم سريرياً</div></div><div class="hero-visual" aria-hidden="true"><div class="hero-grid"></div><div class="hero-ring r1"></div><div class="hero-ring r2"></div><div class="hero-ring r3"></div><div class="hero-glass"><img src="${assetSrc('assets/ringer.webp')}" alt="" width="220" height="280"><span class="hero-glass-code">GS1 / VERIFY</span></div><div class="hero-chip chip-a">${icon('scan')} <span>01 · IDENTIFY</span></div><div class="hero-chip chip-b">${icon('shield')} <span>02 · VERIFY</span></div><div class="hero-chip chip-c">${icon('clock')} <span>03 · FEFO</span></div><div class="hero-sweep"></div><span class="hero-visual-label">MEDICATION SAFETY SYSTEM / 01</span></div></section><div id="journey" class="journey"><div class="journey-heading"><span class="eyebrow">THE MEDICATION JOURNEY</span><h2>من الاستلام<br>إلى قرار التحقق.</h2><p>أربع مراحل مترابطة، من سجل الدواء إلى تحديث رصيد المخزون.</p></div><div class="journey-scenes">${[
+  app.innerHTML = `<div class="pagewrap about-wrap"><section class="experience-hero"><div class="hero-copy"><span class="hero-kicker"><i></i> ALHADITHAH GENERAL HOSPITAL · MEDNOVA</span><h1>سلامة الدواء.<br><em>في كل عبوة.</em></h1><p>رحلة أكثر وضوحاً من استلام الدواء إلى التحقق قبل إخراجه. منصة مساندة تجمع قراءة الباركود، والتحقق من الخطورة، وأولوية الصلاحية في تجربة واحدة.</p><div class="hero-actions"><a class="hero-cta" href="./">${icon('scan')} افتح محطة المسح</a><a class="hero-secondary" href="#journey">اكتشف الرحلة ↓</a></div><div class="hero-note">نظام مساند · لا يغني عن التحقق السريري المعتمد</div></div><div class="hero-visual" aria-hidden="true"><div class="hero-grid"></div><div class="hero-ring r1"></div><div class="hero-ring r2"></div><div class="hero-ring r3"></div><div class="hero-glass"><img src="${assetSrc('assets/ringer.webp')}" alt="" width="220" height="280"><span class="hero-glass-code">GS1 / VERIFY</span></div><div class="hero-chip chip-a">${icon('scan')} <span>01 · IDENTIFY</span></div><div class="hero-chip chip-b">${icon('shield')} <span>02 · VERIFY</span></div><div class="hero-chip chip-c">${icon('clock')} <span>03 · FEFO</span></div><div class="hero-sweep"></div><span class="hero-visual-label">MEDICATION SAFETY SYSTEM / 01</span></div></section><div id="journey" class="journey"><div class="journey-heading"><span class="eyebrow">THE MEDICATION JOURNEY</span><h2>من الاستلام<br>إلى قرار التحقق.</h2><p>أربع مراحل مترابطة، من سجل الدواء إلى تحديث رصيد المخزون.</p></div><div class="journey-scenes">${[
     [
       '01',
       'scan',
@@ -1210,12 +1141,10 @@ document.addEventListener('fullscreenchange', () => {
 if (!adminMode && !aboutMode && new URLSearchParams(location.search).get('kiosk') === '1')
   kioskState(true);
 function operationsHref(tab = '') {
-  return (
-    (staticDemo ? '?demo=1&admin=1' : '?admin=1') + '&view=operations' + (tab ? '&tab=' + tab : '')
-  );
+  return '?admin=1&view=operations' + (tab ? '&tab=' + tab : '');
 }
 function analyticsHref() {
-  return staticDemo ? '?demo=1&admin=1&view=analytics' : '?admin=1&view=analytics';
+  return '?admin=1&view=analytics';
 }
 async function analyticsPage() {
   screen = 'analytics';
@@ -1230,7 +1159,7 @@ async function analyticsPage() {
     const stat = (label, value, desc, ic, cl = '') =>
       `<article class="metric-card ${cl}"><span class="metric-icon">${icon(ic)}</span><span class="metric-label">${label}</span><strong dir="ltr">${fmtN(value)}</strong><small>${desc}</small></article>`;
     const bucketColors = ['expired', 'urgent', 'near', 'watch', 'safe'];
-    app.innerHTML = `<div class="analytics-wrap"><header class="analytics-header"><div><span class="eyebrow">MEDNOVA / INTELLIGENCE</span><h1>المخزون، بوضوح.</h1><p>قراءة مباشرة من المخزون وسجل آخر الحركات. ${info?.mode === 'demo' ? 'بيانات تجريبية.' : ''}</p></div><div class="admin-actions"><a class="secondary" href="${staticDemo ? '?demo=1&admin=1' : '?admin=1'}">إدارة المخزون</a><button class="secondary" id="analytics-refresh">تحديث البيانات</button></div></header><div class="analytics-meta"><span><i class="dot"></i> ${staticDemo ? 'تخزين محلي' : 'Neon PostgreSQL'}</span><span>تاريخ القياس: <b dir="ltr">${esc(today())}</b></span><span>الحركات المتاحة: ${fmtN(d.audit.length)} من آخر 100</span></div><section class="metrics-grid">${stat('العبوات المسجلة', m.total, 'جميع الحالات المسجلة', 'box')}${stat('العبوات المتاحة للصرف', m.available, 'معتمدة وغير منتهية ومتاحة', 'check', 'metric-accent')}${stat('قريبة الانتهاء ≤ 30 يومًا', m.expiring, 'من المخزون المتاح للصرف', 'clock', 'metric-amber')}${stat('الأصناف عالية الخطورة أو LASA', m.riskProducts, 'أصناف مميزة في السجل', 'shield', 'metric-risk')}</section><div class="analytics-bento"><section class="analytic-panel flow-panel"><div class="analytic-title"><div><span class="eyebrow">MOVEMENT / 7 DAYS</span><h2>حركة الاستلام والإخراج</h2></div><span class="chart-legend"><i></i> استلام <i></i> إخراج</span></div><div class="activity-chart" aria-label="حركة آخر سبعة أيام، من سجل آخر مئة حركة">${m.days.map(x => `<div class="activity-column"><div class="bar-pair"><div class="chart-bar receive-bar" style="--bar:${(x.received / max) * 100}%" title="استلام: ${x.received}"><span>${x.received}</span></div><div class="chart-bar dispense-bar" style="--bar:${(x.dispensed / max) * 100}%" title="إخراج: ${x.dispensed}"><span>${x.dispensed}</span></div></div><b dir="ltr">${esc(x.date.slice(5))}</b></div>`).join('')}</div><div class="chart-totals"><span>استلام: <b>${fmtN(m.days.reduce((n, x) => n + x.received, 0))}</b></span><span>إخراج: <b>${fmtN(m.days.reduce((n, x) => n + x.dispensed, 0))}</b></span></div><p class="fine">الأرقام من آخر 100 حركة محفوظة في استجابة الإدارة فقط؛ قد لا تمثل كامل الفترة.</p></section><section class="analytic-panel expiry-panel"><span class="eyebrow">EXPIRY / STOCK</span><h2>توزيع الصلاحية</h2><p class="fine">العبوات المسجلة حسب المدة المتبقية، بجميع حالات المخزون.</p><div class="expiry-stack" role="img" aria-label="توزيع العبوات حسب تاريخ الصلاحية">${m.buckets.map((x, i) => `<span class="${bucketColors[i]}" style="flex-grow:${x.count};${x.count === 0 ? 'display:none' : ''}"></span>`).join('')}</div><div class="expiry-rows">${m.buckets.map((x, i) => `<div><span><i class="${bucketColors[i]}"></i>${x.label}</span><b dir="ltr">${fmtN(x.count)}</b></div>`).join('')}</div></section><section class="analytic-panel attention-panel"><span class="eyebrow">ACTION / EXPIRY</span><h2>تشغيلات تستحق المراجعة</h2><p class="fine">تشغيلات مسجلة بكمية موجبة وتنتهي خلال 30 يومًا أو انتهت بالفعل.</p><div class="attention-list">${m.attention.length ? m.attention.map(x => `<article><div><b>${esc(x.nameAr)}</b><small dir="ltr">${esc(x.lot)} · ${esc(x.expiry)}</small></div><span>${fmtN(x.quantity)} عبوة</span><span class="attention-date ${x.days < 0 ? 'expired' : 'urgent'}">${x.days < 0 ? 'منتهية' : x.days === 0 ? 'اليوم' : x.days + ' يوم'}</span></article>`).join('') : '<p class="fine">لا توجد تشغيلات مسجلة ضمن هذا النطاق.</p>'}</div></section><section class="analytic-panel event-panel"><span class="eyebrow">RECENT / SAFETY</span><h2>إشارات السلامة</h2><div class="signal-row"><span>تنبيهات أولوية الصلاحية</span><b>${fmtN(m.fefo)}</b></div><div class="signal-row"><span>التأكيد الأول</span><b>${fmtN(m.check1)}</b></div><div class="signal-row"><span>التأكيد الثاني</span><b>${fmtN(m.check2)}</b></div><p class="fine">عدد أحداث مسجلة، وليس عدد أخطاء دوائية تم منعها. من آخر 100 حركة فقط.</p></section></div></div>`;
+    app.innerHTML = `<div class="analytics-wrap"><header class="analytics-header"><div><span class="eyebrow">MEDNOVA / INTELLIGENCE</span><h1>المخزون، بوضوح.</h1><p>قراءة مباشرة من المخزون وسجل آخر الحركات.</p></div><div class="admin-actions"><a class="secondary" href="?admin=1">إدارة المخزون</a><button class="secondary" id="analytics-refresh">تحديث البيانات</button></div></header><div class="analytics-meta"><span><i class="dot"></i> Neon PostgreSQL</span><span>تاريخ القياس: <b dir="ltr">${esc(today())}</b></span><span>الحركات المتاحة: ${fmtN(d.audit.length)} من آخر 100</span></div><section class="metrics-grid">${stat('العبوات المسجلة', m.total, 'جميع الحالات المسجلة', 'box')}${stat('العبوات المتاحة للصرف', m.available, 'معتمدة وغير منتهية ومتاحة', 'check', 'metric-accent')}${stat('قريبة الانتهاء ≤ 30 يومًا', m.expiring, 'من المخزون المتاح للصرف', 'clock', 'metric-amber')}${stat('الأصناف عالية الخطورة أو LASA', m.riskProducts, 'أصناف مميزة في السجل', 'shield', 'metric-risk')}</section><div class="analytics-bento"><section class="analytic-panel flow-panel"><div class="analytic-title"><div><span class="eyebrow">MOVEMENT / 7 DAYS</span><h2>حركة الاستلام والإخراج</h2></div><span class="chart-legend"><i></i> استلام <i></i> إخراج</span></div><div class="activity-chart" aria-label="حركة آخر سبعة أيام، من سجل آخر مئة حركة">${m.days.map(x => `<div class="activity-column"><div class="bar-pair"><div class="chart-bar receive-bar" style="--bar:${(x.received / max) * 100}%" title="استلام: ${x.received}"><span>${x.received}</span></div><div class="chart-bar dispense-bar" style="--bar:${(x.dispensed / max) * 100}%" title="إخراج: ${x.dispensed}"><span>${x.dispensed}</span></div></div><b dir="ltr">${esc(x.date.slice(5))}</b></div>`).join('')}</div><div class="chart-totals"><span>استلام: <b>${fmtN(m.days.reduce((n, x) => n + x.received, 0))}</b></span><span>إخراج: <b>${fmtN(m.days.reduce((n, x) => n + x.dispensed, 0))}</b></span></div><p class="fine">الأرقام من آخر 100 حركة محفوظة في استجابة الإدارة فقط؛ قد لا تمثل كامل الفترة.</p></section><section class="analytic-panel expiry-panel"><span class="eyebrow">EXPIRY / STOCK</span><h2>توزيع الصلاحية</h2><p class="fine">العبوات المسجلة حسب المدة المتبقية، بجميع حالات المخزون.</p><div class="expiry-stack" role="img" aria-label="توزيع العبوات حسب تاريخ الصلاحية">${m.buckets.map((x, i) => `<span class="${bucketColors[i]}" style="flex-grow:${x.count};${x.count === 0 ? 'display:none' : ''}"></span>`).join('')}</div><div class="expiry-rows">${m.buckets.map((x, i) => `<div><span><i class="${bucketColors[i]}"></i>${x.label}</span><b dir="ltr">${fmtN(x.count)}</b></div>`).join('')}</div></section><section class="analytic-panel attention-panel"><span class="eyebrow">ACTION / EXPIRY</span><h2>تشغيلات تستحق المراجعة</h2><p class="fine">تشغيلات مسجلة بكمية موجبة وتنتهي خلال 30 يومًا أو انتهت بالفعل.</p><div class="attention-list">${m.attention.length ? m.attention.map(x => `<article><div><b>${esc(x.nameAr)}</b><small dir="ltr">${esc(x.lot)} · ${esc(x.expiry)}</small></div><span>${fmtN(x.quantity)} عبوة</span><span class="attention-date ${x.days < 0 ? 'expired' : 'urgent'}">${x.days < 0 ? 'منتهية' : x.days === 0 ? 'اليوم' : x.days + ' يوم'}</span></article>`).join('') : '<p class="fine">لا توجد تشغيلات مسجلة ضمن هذا النطاق.</p>'}</div></section><section class="analytic-panel event-panel"><span class="eyebrow">RECENT / SAFETY</span><h2>إشارات السلامة</h2><div class="signal-row"><span>تنبيهات أولوية الصلاحية</span><b>${fmtN(m.fefo)}</b></div><div class="signal-row"><span>التأكيد الأول</span><b>${fmtN(m.check1)}</b></div><div class="signal-row"><span>التأكيد الثاني</span><b>${fmtN(m.check2)}</b></div><p class="fine">عدد أحداث مسجلة، وليس عدد أخطاء دوائية تم منعها. من آخر 100 حركة فقط.</p></section></div></div>`;
     document.querySelector('#analytics-refresh').onclick = analyticsPage;
   } catch (e) {
     app.innerHTML = `<section class="stage"><div class="stage-inner"><h1>تعذرت قراءة التحليلات</h1><p>${esc(e.message)}</p><a href="?admin=1" class="secondary">العودة للإدارة</a></div></section>`;
@@ -1247,45 +1176,19 @@ function operationsPage() {
     esc,
     icon,
     toast,
-    staticDemo,
     place: info?.location || 'MAIN',
     onAuth: () => authForm('admin'),
   });
 }
 function assetPage() {
   screen = 'assets';
-  return mountAssetLibrary({ app, api, esc, icon, staticDemo });
+  return mountAssetLibrary({ app, api, esc, icon });
 }
 async function init() {
   if (aboutMode) {
     showAbout();
     document.querySelector('#mode').textContent = 'عن المنصة';
-    banner.textContent = 'MedNova · نسخة تجريبية تعريفية';
-    return;
-  }
-  if (staticDemo) {
-    info = { authorized: true, mode: 'demo', location: 'MAIN' };
-    setMode();
-    if (adminMode) {
-      try {
-        info.admin = (await api('status')).admin;
-      } catch {
-        adminSignIn();
-        awake();
-        return;
-      }
-      adminBar();
-    }
-    adminMode
-      ? assetsMode
-        ? assetPage()
-        : analyticsMode
-          ? analyticsPage()
-          : operationsMode
-            ? operationsPage()
-            : adminPage()
-      : ready();
-    awake();
+    banner.textContent = 'MedNova · منصة مساندة لسلامة صرف الأدوية';
     return;
   }
   try {
@@ -1301,7 +1204,7 @@ async function init() {
     } else ready();
     awake();
   } catch (e) {
-    info = { authorized: false, mode: 'offline' };
+    info = { authorized: false, offline: true };
     setMode();
     screen = 'offline';
     app.innerHTML = `<section class="stage"><div class="stage-inner"><h1>النظام غير متصل</h1><p>${esc(e.message)}</p><button class="primary" id="retry">إعادة الاتصال</button></div></section>`;

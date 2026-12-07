@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newState, processRequest } from '../public/engine.mjs';
+import { fixtureState } from './fixtures.mjs';
 import { validPin, MAX_PIN_FAILURES, OPERATOR_IDLE_MS } from '../public/staff.mjs';
 import { serverPins } from '../src/pin.mjs';
 import { adminSession, pins, NURSE, PHARMACIST, TECHNICIAN } from './helpers.mjs';
 
-const kiosk = { role: 'kiosk', id: 'station-1', location: 'MAIN', demo: true };
-const admin = { role: 'admin', id: 'admin', location: 'MAIN', demo: true };
+const kiosk = { role: 'kiosk', id: 'station-1', location: 'MAIN' };
+const admin = { role: 'admin', id: 'admin', location: 'MAIN' };
 const call = (s, action, p = {}, who = kiosk) =>
   processRequest(s, action, p, adminSession(s, who), pins);
 const refused = code => e => e.code === code;
@@ -30,7 +31,7 @@ test('PIN rules: 4-8 digits, no repeated digit, no straight run', () => {
 });
 
 test('sign-in returns an operator session and public staff data only', () => {
-  const s = newState(true, pins);
+  const s = fixtureState(pins);
   const r = call(s, 'staff-login', NURSE);
   assert.equal(r.staff.name, 'ممرضة تجريبية');
   assert.equal(r.staff.pinHash, undefined);
@@ -51,7 +52,7 @@ test('sign-in returns an operator session and public staff data only', () => {
 });
 
 test('wrong PINs are kept even though the request is refused, then the badge locks', () => {
-  const s = newState(true, pins);
+  const s = fixtureState(pins);
   for (let i = 1; i < MAX_PIN_FAILURES; i++) {
     assert.throws(
       () => call(s, 'staff-login', { ...NURSE, pin: '0000' }),
@@ -69,22 +70,22 @@ test('wrong PINs are kept even though the request is refused, then the badge loc
 });
 
 test('a correct PIN resets the failure count', () => {
-  const s = newState(true, pins);
+  const s = fixtureState(pins);
   assert.throws(() => call(s, 'staff-login', { ...NURSE, pin: '0000' }));
   login(s);
   assert.equal(s.staff.find(x => x.id === 'DEMO-NURSE').failed, 0);
 });
 
 test('dispensing needs a live operator session for this station', () => {
-  const s = newState(true, pins);
-  assert.throws(() => call(s, 'scan', { raw: 'DEMO-NS-A' }), refused('OPERATOR'));
+  const s = fixtureState(pins);
+  assert.throws(() => call(s, 'scan', { raw: 'MN-NS-A' }), refused('OPERATOR'));
   const op = login(s);
   assert.throws(
-    () => call(s, 'scan', { raw: 'DEMO-NS-A', operator: op }, { ...kiosk, id: 'station-2' }),
+    () => call(s, 'scan', { raw: 'MN-NS-A', operator: op }, { ...kiosk, id: 'station-2' }),
     refused('OPERATOR'),
     'token from another station',
   );
-  const r = call(s, 'scan', { raw: 'DEMO-NS-A', operator: op });
+  const r = call(s, 'scan', { raw: 'MN-NS-A', operator: op });
   assert.equal(r.batch.id, 'NS-A');
   assert.equal(r.departments.length, 4);
   s.sessions[op].until = Date.now() - 1;
@@ -93,15 +94,15 @@ test('dispensing needs a live operator session for this station', () => {
   const first = login(s),
     second = login(s, PHARMACIST);
   assert.equal(s.sessions[first], undefined);
-  assert.ok(call(s, 'scan', { raw: 'DEMO-NS-A', operator: second }).session);
+  assert.ok(call(s, 'scan', { raw: 'MN-NS-A', operator: second }).session);
   call(s, 'staff-logout', { operator: second });
-  assert.throws(() => call(s, 'scan', { raw: 'DEMO-NS-A', operator: second }), refused('OPERATOR'));
+  assert.throws(() => call(s, 'scan', { raw: 'MN-NS-A', operator: second }), refused('OPERATOR'));
 });
 
 test('a dispensing session cannot be continued by a different operator', () => {
-  const s = newState(true, pins);
+  const s = fixtureState(pins);
   const nurse = login(s);
-  const r = call(s, 'scan', { raw: 'DEMO-NS-A', operator: nurse });
+  const r = call(s, 'scan', { raw: 'MN-NS-A', operator: nurse });
   const pharmacist = login(s, PHARMACIST);
   assert.throws(
     () => call(s, 'take', { session: r.session, operator: pharmacist, department: 'ER' }),
@@ -115,9 +116,9 @@ test('a dispensing session cannot be continued by a different operator', () => {
 });
 
 test('the second check needs a different, authorised verifier with a valid PIN', () => {
-  const s = newState(true, pins);
+  const s = fixtureState(pins);
   const op = login(s);
-  const r = call(s, 'scan', { raw: 'DEMO-D10-A', operator: op });
+  const r = call(s, 'scan', { raw: 'MN-D10-A', operator: op });
   const step = (n, verifier) =>
     call(s, 'check', { session: r.session, operator: op, step: n, verifier });
   step(1);
@@ -137,9 +138,9 @@ test('the second check needs a different, authorised verifier with a valid PIN',
 });
 
 test('take requires an active receiving department and records who and where', () => {
-  const s = newState(true, pins);
+  const s = fixtureState(pins);
   const op = login(s);
-  const r = call(s, 'scan', { raw: 'DEMO-NS-A', operator: op });
+  const r = call(s, 'scan', { raw: 'MN-NS-A', operator: op });
   const take = department => call(s, 'take', { session: r.session, operator: op, department });
   assert.throws(() => take(), refused('DEPARTMENT'));
   assert.throws(() => take('NOPE'), refused('DEPARTMENT'));
@@ -158,7 +159,7 @@ test('take requires an active receiving department and records who and where', (
 });
 
 test('admin manages staff and departments; kiosks cannot', () => {
-  const s = newState(false, pins);
+  const s = newState();
   const p = { name: 'سارة', role: 'nurse', canVerify: true, pin: '2580' };
   assert.throws(() => call(s, 'staff-save', p), refused('AUTH'));
   const added = call(s, 'staff-save', p, admin).staff;
@@ -189,17 +190,17 @@ test('admin manages staff and departments; kiosks cannot', () => {
 });
 
 test('deactivating staff ends their station session at once', () => {
-  const s = newState(true, pins);
+  const s = fixtureState(pins);
   const op = login(s);
   const nurse = s.staff.find(x => x.id === 'DEMO-NURSE');
   call(s, 'staff-save', { ...nurse, active: false }, admin);
-  assert.throws(() => call(s, 'scan', { raw: 'DEMO-NS-A', operator: op }), refused('OPERATOR'));
+  assert.throws(() => call(s, 'scan', { raw: 'MN-NS-A', operator: op }), refused('OPERATOR'));
   assert.throws(() => call(s, 'staff-login', NURSE), refused('AUTH'));
 });
 
 test('administrators sign in with their own badge; records name them', () => {
-  const s = newState(true, pins);
-  const signin = { role: 'signin', id: 'web', location: 'MAIN', demo: true };
+  const s = fixtureState(pins);
+  const signin = { role: 'signin', id: 'web', location: 'MAIN' };
   const enter = who => processRequest(s, 'admin-signin', who, signin, pins);
   assert.throws(() => enter(NURSE), refused('AUTH'), 'not an administrator');
   assert.throws(() => enter({ ...PHARMACIST, pin: '0000' }), refused('PIN'));
@@ -207,7 +208,7 @@ test('administrators sign in with their own badge; records name them', () => {
   const r = enter(PHARMACIST);
   assert.equal(r.admin.name, 'صيدلي تجريبي');
   assert.equal(s.audit.at(-1).event, 'ADMIN_LOGIN');
-  const me = { role: 'admin', session: r.session, client: 'web', location: 'MAIN', demo: true };
+  const me = { role: 'admin', session: r.session, client: 'web', location: 'MAIN' };
   const run = (action, p = {}, who = me) => processRequest(s, action, p, who, pins);
   assert.equal(run('admin-whoami').admin.staffId, 'DEMO-PHARM');
   // A session is useless without its own client, or with no session at all.
@@ -235,8 +236,8 @@ test('administrators sign in with their own badge; records name them', () => {
 });
 
 test('losing admin rights ends the session; the last administrator cannot be removed', () => {
-  const s = newState(true, pins);
-  const signin = { role: 'signin', id: 'web', location: 'MAIN', demo: true };
+  const s = fixtureState(pins);
+  const signin = { role: 'signin', id: 'web', location: 'MAIN' };
   const as = session => ({ role: 'admin', session, client: 'web', location: 'MAIN' });
   const pharm = processRequest(s, 'admin-signin', PHARMACIST, signin, pins).session;
   const run = (action, p, session = pharm) => processRequest(s, action, p, as(session), pins);
@@ -258,7 +259,7 @@ test('losing admin rights ends the session; the last administrator cannot be rem
 });
 
 test('shared key: sets up the first administrator, then emergency access with a reason', () => {
-  const s = newState(false, pins);
+  const s = newState();
   const signin = { role: 'signin', id: 'web', location: 'MAIN' };
   const key = p => processRequest(s, 'admin-key-signin', p, signin, pins);
   assert.throws(() => key({}), refused('INVALID'), 'a name is required');

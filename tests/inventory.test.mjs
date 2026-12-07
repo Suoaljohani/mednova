@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newState, processRequest } from '../public/engine.mjs';
+import { processRequest } from '../public/engine.mjs';
+import { fixtureState } from './fixtures.mjs';
 import { today } from '../public/core.mjs';
 import { dayOf, lowStock } from '../public/inventory.mjs';
 import { adminSession, callAs, pins } from './helpers.mjs';
 
-const kiosk = { role: 'kiosk', id: 'station-1', location: 'MAIN', demo: true };
-const admin = { role: 'admin', id: 'admin', location: 'MAIN', demo: true };
+const kiosk = { role: 'kiosk', id: 'station-1', location: 'MAIN' };
+const admin = { role: 'admin', id: 'admin', location: 'MAIN' };
 const run = (s, action, p = {}) => processRequest(s, action, p, adminSession(s, admin), pins);
 const station = (s, action, p = {}) => callAs(s, action, p, kiosk);
 const refused = code => e => e.code === code;
@@ -19,23 +20,23 @@ function dispense(s, raw) {
 }
 
 test('inventory actions are for administrators only', () => {
-  const s = newState(true, pins);
+  const s = fixtureState(pins);
   for (const action of ['par-save', 'recall', 'recall-lift', 'stocktake', 'report'])
     assert.throws(() => station(s, action, {}), refused('AUTH'), action);
 });
 
 test('recall blocks every batch of the lot, logs attempted use, and lifts to held', () => {
-  const s = newState(true, pins);
-  assert.throws(() => run(s, 'recall', { productId: 'NS', lot: 'DEMO-A' }), refused('INVALID'));
+  const s = fixtureState(pins);
+  assert.throws(() => run(s, 'recall', { productId: 'NS', lot: 'LOT-A' }), refused('INVALID'));
   assert.throws(
     () => run(s, 'recall', { productId: 'NS', lot: 'NOPE', reason: 'Supplier notice' }),
     refused('UNKNOWN'),
   );
   // A dispense started before the recall cannot be completed after it.
-  const open = station(s, 'scan', { raw: 'DEMO-NS-A' });
+  const open = station(s, 'scan', { raw: 'MN-NS-A' });
   const r = run(s, 'recall', {
     productId: 'NS',
-    lot: 'DEMO-A',
+    lot: 'LOT-A',
     reason: 'تلوث محتمل',
     reference: 'SFDA-123',
   });
@@ -45,14 +46,14 @@ test('recall blocks every batch of the lot, logs attempted use, and lifts to hel
   assert.equal(b.recall.previousStatus, 'active');
   assert.throws(() => station(s, 'take', { session: open.session }), refused('RECALLED'));
   assert.throws(
-    () => station(s, 'scan', { raw: 'DEMO-NS-A' }),
+    () => station(s, 'scan', { raw: 'MN-NS-A' }),
     e => e.code === 'RECALLED' && /تلوث محتمل/.test(e.message) && e.persist === true,
   );
   const block = s.audit.findLast(a => a.event === 'RECALL_BLOCK');
-  assert.equal(block.lot, 'DEMO-A');
+  assert.equal(block.lot, 'LOT-A');
   assert.equal(block.staffName, 'ممرضة تجريبية');
   assert.throws(
-    () => run(s, 'recall', { productId: 'NS', lot: 'DEMO-A', reason: 'again' }),
+    () => run(s, 'recall', { productId: 'NS', lot: 'LOT-A', reason: 'again' }),
     refused('INVALID'),
     'already recalled',
   );
@@ -64,23 +65,20 @@ test('recall blocks every batch of the lot, logs attempted use, and lifts to hel
   run(s, 'save', { ...b, shelf: 'رف الحجر' });
   assert.equal(s.stock.find(x => x.id === 'NS-A').recall.reason, 'تلوث محتمل');
 
-  assert.throws(
-    () => run(s, 'recall-lift', { productId: 'NS', lot: 'DEMO-A' }),
-    refused('INVALID'),
-  );
+  assert.throws(() => run(s, 'recall-lift', { productId: 'NS', lot: 'LOT-A' }), refused('INVALID'));
   assert.deepEqual(
-    run(s, 'recall-lift', { productId: 'NS', lot: 'DEMO-A', reason: 'إشعار المورد بالإلغاء' }),
+    run(s, 'recall-lift', { productId: 'NS', lot: 'LOT-A', reason: 'إشعار المورد بالإلغاء' }),
     { lifted: 1 },
   );
   const lifted = s.stock.find(x => x.id === 'NS-A');
   assert.equal(lifted.status, 'held', 'held for pharmacy review, not straight back to active');
   assert.equal(lifted.recall, undefined);
   assert.equal(lifted.recallLifted.reason, 'تلوث محتمل');
-  assert.throws(() => station(s, 'scan', { raw: 'DEMO-NS-A' }), refused('BLOCKED'));
+  assert.throws(() => station(s, 'scan', { raw: 'MN-NS-A' }), refused('BLOCKED'));
 });
 
 test('stocktake adjusts counted batches, needs a reason for differences, refuses moved stock', () => {
-  const s = newState(true, pins);
+  const s = fixtureState(pins);
   const line = (batchId, counted) => ({ batchId, expected: qty(s, batchId), counted });
   assert.throws(
     () => run(s, 'stocktake', { items: [line('NS-A', 8)] }),
@@ -103,7 +101,7 @@ test('stocktake adjusts counted batches, needs a reason for differences, refuses
   );
   // Stock moved between reading the screen and saving: that line must be counted again.
   const stale = line('NS-A', 8);
-  dispense(s, 'DEMO-NS-A');
+  dispense(s, 'MN-NS-A');
   assert.throws(
     () => run(s, 'stocktake', { countedBy: 'سارة', reason: 'x', items: [stale] }),
     refused('CHANGED'),
@@ -124,8 +122,8 @@ test('stocktake adjusts counted batches, needs a reason for differences, refuses
   assert.deepEqual(
     counts.map(a => [a.lot, a.expected, a.counted, a.variance, a.countedBy]),
     [
-      ['DEMO-A', 7, 6, -1, 'سارة'],
-      ['DEMO-A', 8, 9, 1, 'سارة'],
+      ['LOT-A', 7, 6, -1, 'سارة'],
+      ['LOT-A', 8, 9, 1, 'سارة'],
     ],
   );
   assert.equal(s.audit.at(-1).event, 'STOCKTAKE');
@@ -134,7 +132,7 @@ test('stocktake adjusts counted batches, needs a reason for differences, refuses
 });
 
 test('reorder levels: low stock list and a note on the dispense receipt', () => {
-  const s = newState(true, pins);
+  const s = fixtureState(pins);
   // Demo: dextrose 10% has 8 packs against a level of 10.
   assert.deepEqual(
     lowStock(s).map(x => [x.productId, x.available, x.min]),
@@ -147,9 +145,9 @@ test('reorder levels: low stock list and a note on the dispense receipt', () => 
     location: 'MAIN',
     min: 7,
   });
-  const first = dispense(s, 'DEMO-NS-A');
+  const first = dispense(s, 'MN-NS-A');
   assert.deepEqual(first.low, { available: 7, min: 7 }, 'at the level counts as low');
-  assert.equal(dispense(s, 'DEMO-D5-A').low, null, 'above its level');
+  assert.equal(dispense(s, 'MN-D5-A').low, null, 'above its level');
   // Held, recalled and expired packs are not available.
   s.stock.find(b => b.id === 'D5-B').status = 'held';
   assert.equal(
@@ -157,7 +155,7 @@ test('reorder levels: low stock list and a note on the dispense receipt', () => 
     false,
     '7 available, level 6',
   );
-  assert.deepEqual(dispense(s, 'DEMO-D5-A').low, { available: 6, min: 6 }, 'held not counted');
+  assert.deepEqual(dispense(s, 'MN-D5-A').low, { available: 6, min: 6 }, 'held not counted');
   run(s, 'par-save', { productId: 'NS', min: 0 });
   assert.equal(
     s.par.some(x => x.productId === 'NS'),
@@ -170,18 +168,18 @@ test('reorder levels: low stock list and a note on the dispense receipt', () => 
 });
 
 test('period report: dispensing by department, staff and medicine; counts; recalls', () => {
-  const s = newState(true, pins);
-  dispense(s, 'DEMO-NS-A');
-  dispense(s, 'DEMO-D10-A');
-  dispense(s, 'DEMO-D10-A');
+  const s = fixtureState(pins);
+  dispense(s, 'MN-NS-A');
+  dispense(s, 'MN-D10-A');
+  dispense(s, 'MN-D10-A');
   run(s, 'stocktake', {
     countedBy: 'سارة',
     reason: 'تالف',
     items: [{ batchId: 'PARA-A', expected: 8, counted: 7 }],
   });
-  run(s, 'recall', { productId: 'NS', lot: 'DEMO-A', reason: 'إشعار المورد' });
-  assert.throws(() => station(s, 'scan', { raw: 'DEMO-NS-A' }), refused('RECALLED'));
-  station(s, 'scan', { raw: 'DEMO-D5-B' });
+  run(s, 'recall', { productId: 'NS', lot: 'LOT-A', reason: 'إشعار المورد' });
+  assert.throws(() => station(s, 'scan', { raw: 'MN-NS-A' }), refused('RECALLED'));
+  station(s, 'scan', { raw: 'MN-D5-B' });
   // An event outside the period is left out.
   s.audit.push({ id: 'old', at: '2020-01-01T08:00:00Z', event: 'DISPENSE', lot: 'OLD' });
 
@@ -213,7 +211,7 @@ test('period report: dispensing by department, staff and medicine; counts; recal
   assert.equal(r.fefoBlocks, 1);
   assert.deepEqual(
     r.quarantined.map(x => [x.lot, x.quantity]),
-    [['DEMO-A', 7]],
+    [['LOT-A', 7]],
   );
   assert.ok(r.lowStock.some(x => x.productId === 'D10'));
   assert.ok(r.expiring.every(x => x.quantity > 0));

@@ -1,7 +1,7 @@
 // Shared test helpers. `pins` is a fast stand-in for scrypt; tests/staff.test.mjs
 // covers the real server hashing.
 import { processRequest } from '../public/engine.mjs';
-import { seedDepartments, seedStaff } from '../public/staff.mjs';
+import { seedDepartments, seedStaff } from './fixtures.mjs';
 
 export const pins = {
   hashPin: pin => 'test$' + pin,
@@ -23,7 +23,7 @@ export function adminSession(s, actor) {
   const client = 'test-admin';
   let token = admins.get(s);
   if (!token || !s.sessions?.[token]) {
-    const signin = { role: 'signin', id: client, location: actor.location, demo: actor.demo };
+    const signin = { role: 'signin', id: client, location: actor.location };
     const hasAdmin = s.staff?.some(x => x.active && x.canAdmin);
     token = (
       hasAdmin

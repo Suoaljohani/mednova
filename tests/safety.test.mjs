@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluate, parseScan, normalizeGTIN, seedDemo } from '../public/core.mjs';
+import { evaluate, parseScan, normalizeGTIN } from '../public/core.mjs';
 import { newState } from '../public/engine.mjs';
+import { fixtureState, seedStock } from './fixtures.mjs';
 import { callAs, pins } from './helpers.mjs';
-const actor = { role: 'kiosk', id: 'device', location: 'MAIN', demo: true };
-const admin = { role: 'admin', id: 'admin', location: 'MAIN', demo: true };
+const actor = { role: 'kiosk', id: 'device', location: 'MAIN' };
+const admin = { role: 'admin', id: 'admin', location: 'MAIN' };
 const call = (s, a, p, who = actor) => callAs(s, a, p, who);
-const code = 'DEMO-D10-A';
+const code = 'MN-D10-A';
 function getGTIN(s) {
   let n = 0;
   for (let i = 0; i < s.length; i++) n += Number(s[i]) * (i % 2 ? 1 : 3);
@@ -14,8 +15,8 @@ function getGTIN(s) {
 }
 const gtin = getGTIN('0001234567890');
 test('normal medication only decrements after confirmation; repeat request is idempotent', () => {
-  let s = newState(true, pins);
-  let r = call(s, 'scan', { raw: 'DEMO-NS-A' });
+  let s = fixtureState(pins);
+  let r = call(s, 'scan', { raw: 'MN-NS-A' });
   assert.equal(r.batch.quantity, 8);
   let a = call(s, 'take', { session: r.session });
   let b = call(s, 'take', { session: r.session });
@@ -24,7 +25,7 @@ test('normal medication only decrements after confirmation; repeat request is id
   assert.equal(s.audit.filter(x => x.event === 'DISPENSE').length, 1);
 });
 test('both red steps are mandatory and ordered; retry is idempotent', () => {
-  let s = newState(true, pins),
+  let s = fixtureState(pins),
     r = call(s, 'scan', { raw: code });
   assert.equal(r.required, 2);
   assert.throws(() => call(s, 'take', { session: r.session }), /أكمل/);
@@ -36,8 +37,8 @@ test('both red steps are mandatory and ordered; retry is idempotent', () => {
   assert.equal(call(s, 'take', { session: r.session }).remaining, 7);
 });
 test('FEFO blocks newer batch and points to earlier one', () => {
-  let s = newState(true, pins);
-  let r = call(s, 'scan', { raw: 'DEMO-D5-B' });
+  let s = fixtureState(pins);
+  let r = call(s, 'scan', { raw: 'MN-D5-B' });
   assert.equal(r.earlier.id, 'D5-A');
   assert.equal(r.session, null);
   assert.equal(s.stock.find(x => x.id === 'D5-B').quantity, 12);
@@ -50,15 +51,15 @@ test('reject expired, recalled, unapproved, empty, unknown', () => {
     ['approved', false, 'UNAPPROVED'],
     ['quantity', 0, 'EMPTY'],
   ]) {
-    let s = newState(true, pins);
+    let s = fixtureState(pins);
     s.stock.find(x => x.id === 'NS-A')[k] = v;
     assert.throws(
-      () => call(s, 'scan', { raw: 'DEMO-NS-A' }),
+      () => call(s, 'scan', { raw: 'MN-NS-A' }),
       e => e.code === code,
     );
   }
   assert.throws(
-    () => call(newState(true, pins), 'scan', { raw: 'not found' }),
+    () => call(fixtureState(pins), 'scan', { raw: 'not found' }),
     e => e.code === 'UNKNOWN',
   );
 });
@@ -68,8 +69,8 @@ test('GS1 FNC1 and parenthesized forms, reject GTIN-only for batch', () => {
   let a = parseScan(raw);
   assert.deepEqual(a, { kind: 'gs1', gtin, expiry: '2030-12-31', lot: 'LOT1', serial: 'SER1' });
   assert.deepEqual(parseScan(`(01)${gtin}(17)301200(10)LOT1(21)SER1`), a);
-  let s = newState(false);
-  s.stock.push({ ...seedDemo()[0], gtin, lot: 'LOT1', expiry: '2030-12-31' });
+  let s = newState();
+  s.stock.push({ ...seedStock()[0], gtin, lot: 'LOT1', expiry: '2030-12-31' });
   assert.throws(
     () => evaluate(s.stock, gtin),
     e => e.code === 'BATCH_REQUIRED',
@@ -82,17 +83,17 @@ test('GS1 FNC1 and parenthesized forms, reject GTIN-only for batch', () => {
   );
 });
 test('recheck stale scan after an earlier batch appears or metadata changes', () => {
-  let s = newState(true, pins),
+  let s = fixtureState(pins),
     old = s.stock.find(b => b.id === 'D5-A');
   old.quantity = 0;
-  let r = call(s, 'scan', { raw: 'DEMO-D5-B' });
+  let r = call(s, 'scan', { raw: 'MN-D5-B' });
   old.quantity = 1;
   assert.throws(
     () => call(s, 'take', { session: r.session }),
     e => e.code === 'FEFO',
   );
-  let s2 = newState(true, pins),
-    r2 = call(s2, 'scan', { raw: 'DEMO-NS-A' });
+  let s2 = fixtureState(pins),
+    r2 = call(s2, 'scan', { raw: 'MN-NS-A' });
   s2.stock.find(b => b.id === 'NS-A').highAlert = true;
   assert.throws(
     () => call(s2, 'take', { session: r2.session }),
@@ -100,10 +101,10 @@ test('recheck stale scan after an earlier batch appears or metadata changes', ()
   );
 });
 test('one remaining unit cannot be dispensed twice', () => {
-  let s = newState(true, pins);
+  let s = fixtureState(pins);
   s.stock.find(b => b.id === 'NS-A').quantity = 1;
-  let a = call(s, 'scan', { raw: 'DEMO-NS-A' }),
-    b = call(s, 'scan', { raw: 'DEMO-NS-A' });
+  let a = call(s, 'scan', { raw: 'MN-NS-A' }),
+    b = call(s, 'scan', { raw: 'MN-NS-A' });
   assert.equal(call(s, 'take', { session: a.session }).remaining, 0);
   assert.throws(
     () => call(s, 'take', { session: b.session }),
@@ -111,7 +112,7 @@ test('one remaining unit cannot be dispensed twice', () => {
   );
 });
 test('admin inventory approval and restricted operations', () => {
-  let s = newState(false),
+  let s = newState(),
     p = {
       productId: 'DEMO1',
       name: 'Example',
@@ -138,7 +139,7 @@ test('admin inventory approval and restricted operations', () => {
   assert.equal(call(s, 'scan', { raw: b.code }).batch.quantity, 4);
 });
 test('cancellation and device session binding', () => {
-  let s = newState(true, pins),
+  let s = fixtureState(pins),
     r = call(s, 'scan', { raw: code });
   assert.throws(
     () => call(s, 'take', { session: r.session }, { ...actor, id: 'other' }),

@@ -37,3 +37,11 @@
 - Chromium, real server and standalone preview: sign-in form, non-administrator and wrong-PIN messages, demo administrator button, name bar on the inventory and operations pages, department change recorded as `admin:DEMO-PHARM` / "صيدلي تجريبي", sign-out back to the form, scan station unaffected, no horizontal overflow at 390 px.
 - NOT RUN: live mode in a browser behind HTTPS, institutional identity (SSO/MFA).
 
+
+## V3.0 — production only (demo removed), Vercel + Neon
+
+- `npm test`: 63 passed. Config refuses to run without `DATABASE_URL`, both secrets (strong, different), an exact https origin (http://localhost only off Vercel) and a valid location, and names settings, never values. Setup page answers 503 for pages and API. Stations: an unregistered device is refused; an administrator registers it; dispense from it works; another station cannot finish its dispense; revoking stops it at once and ends its sign-ins; a forged station cookie is refused. Empty system: the shared key sets up the first administrator, then is for emergencies only. HSTS on every response. A limiter shared between two server instances counts attempts together.
+- `npm run test:db`: 4 passed, including a new scope starting empty, stations seen and revoked across two store instances, and the database attempt counter (shared, per action, window reset).
+- Found and fixed: on a brand-new database the first sign-in attempt failed (503) because the attempt counter ran before the tables were created. Found by the browser run; the counter now creates the schema first, with a test.
+- Chromium, real server, empty PostgreSQL database, live settings (origin http://localhost): unregistered screen → shared-key setup → staff, department, batch added → this browser registered as "الطوارئ ١" (cookie Secure, HttpOnly, SameSite=Strict) → nurse signed in and dispensed → pharmacist signed in with own badge and revoked the station → device refused at once. No console errors; no horizontal overflow at 390 px.
+- NOT RUN: a real Vercel production deployment with the new settings (the user sets the secrets), physical scanner acceptance testing, institutional approval.

@@ -1,27 +1,20 @@
-import {
-  evaluate,
-  validateBatch,
-  seedDemo,
-  fail,
-  today,
-  clean,
-  parseScan,
-  newId as id,
-} from './core.mjs';
+import { evaluate, validateBatch, fail, today, clean, parseScan, newId as id } from './core.mjs';
 import {
   activeDepartments,
   authenticate,
   endAdmin,
   endOperator,
   requireAdmin,
+  enrollStation,
+  listStations,
+  requireStation,
+  revokeStation,
   sharedKeyAdmin,
   startAdmin,
   publicStaff,
   requireOperator,
   saveDepartment,
   saveStaff,
-  seedDepartments,
-  seedStaff,
   startOperator,
 } from './staff.mjs';
 import {
@@ -30,17 +23,16 @@ import {
   lowStock,
   recall,
   savePar,
-  seedPar,
   stockNote,
   stocktake,
 } from './inventory.mjs';
-/** Empty state, or demo state with sample stock, staff and departments (needs `pins`). */
-export function newState(demo = false, pins = null) {
+/** An empty state: no stock, staff, departments or stations until an administrator adds them. */
+export function newState() {
   return {
-    stock: demo ? seedDemo() : [],
-    staff: demo ? seedStaff(pins) : [],
-    departments: demo ? seedDepartments() : [],
-    par: demo ? seedPar() : [],
+    stock: [],
+    staff: [],
+    departments: [],
+    par: [],
     sessions: {},
     audit: [],
     serials: {},
@@ -202,7 +194,7 @@ function receiveStock(s, p, actor) {
     };
     if (details.approved && d.reviewed !== true)
       fail('INVALID', 'يلزم تأكيد مراجعة البيانات وتصنيف الخطورة من الصيدلية.');
-    b = validateBatch(details, actor.demo);
+    b = validateBatch(details);
     if (b.expiry < today()) fail('EXPIRED', 'لا يمكن إدخال تشغيلة منتهية إلى المخزون المتاح.');
     if (s.stock.some(x => x.productId === productId && x.gtin !== b.gtin))
       fail('INVALID', 'معرف الصنف مرتبط بمنتج آخر.');
@@ -260,6 +252,11 @@ export function processRequest(s, action, p, actor, pins = null) {
       ? startAdmin(s, p, actor, pins, record)
       : sharedKeyAdmin(s, p, actor, record);
   }
+  // A scan station is checked on every request: an administrator can revoke it at any time.
+  if (actor.role === 'kiosk' && actor.station !== undefined) {
+    const station = requireStation(s, actor);
+    if (action === 'status') return { authorized: true, location: actor.location, station };
+  }
   if (actor.role !== 'admin') return run(s, action, p, actor, pins);
   const who = requireAdmin(s, actor);
   if (action === 'admin-whoami') return { admin: who };
@@ -280,8 +277,7 @@ export function processRequest(s, action, p, actor, pins = null) {
 function run(s, action, p, actor, pins) {
   const admin = actor.role === 'admin';
   const record = (event, extra) => log(s, event, extra);
-  if (action === 'status')
-    return { mode: actor.demo ? 'demo' : 'live', authorized: true, location: actor.location };
+  if (action === 'status') return { authorized: true, location: actor.location };
   if (action === 'list') {
     if (!admin) fail('AUTH', 'هذه الصفحة مخصصة للإدارة.');
     return {
@@ -291,7 +287,14 @@ function run(s, action, p, actor, pins) {
       departments: s.departments,
       par: s.par,
       lowStock: lowStock(s),
+      stations: listStations(s),
     };
+  }
+  if (action === 'station-enroll' || action === 'station-revoke') {
+    if (!admin) fail('AUTH', 'تسجيل المحطات مخصص للإدارة.');
+    return action === 'station-enroll'
+      ? enrollStation(s, p, actor, record)
+      : revokeStation(s, p, actor, record);
   }
   if (['par-save', 'recall', 'recall-lift', 'stocktake', 'report'].includes(action)) {
     if (!admin) fail('AUTH', 'هذه العملية مخصصة للإدارة.');
@@ -319,7 +322,7 @@ function run(s, action, p, actor, pins) {
   }
   if (action === 'save') {
     if (!admin) fail('AUTH', 'غير مصرح.');
-    let x = validateBatch(p, actor.demo);
+    let x = validateBatch(p);
     let old = p.id ? s.stock.find(b => b.id === p.id) : null;
     if (p.id && !old) fail('UNKNOWN', 'التشغيلة غير موجودة.');
     // A recall is started and ended only through the recall actions, which keep its reason.

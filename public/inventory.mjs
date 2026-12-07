@@ -341,10 +341,3 @@ export function buildReport(s, p, date = today()) {
       .map(b => ({ name: b.nameAr, lot: b.lot, quantity: b.quantity, reason: b.recall?.reason })),
   };
 }
-
-/** Demo reorder levels: dextrose 10% starts below its level so the feature is visible. */
-export const seedPar = () => [
-  { productId: 'D10', location: 'MAIN', min: 10 },
-  { productId: 'D5', location: 'MAIN', min: 6 },
-  { productId: 'NS', location: 'MAIN', min: 4 },
-];
