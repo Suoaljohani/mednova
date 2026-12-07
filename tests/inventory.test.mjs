@@ -4,7 +4,7 @@ import { processRequest } from '../public/engine.mjs';
 import { fixtureState } from './fixtures.mjs';
 import { today } from '../public/core.mjs';
 import { dayOf, lowStock } from '../public/inventory.mjs';
-import { adminSession, callAs, pins } from './helpers.mjs';
+import { PHARMACIST, adminSession, callAs, pins } from './helpers.mjs';
 
 const kiosk = { role: 'kiosk', id: 'station-1', location: 'MAIN' };
 const admin = { role: 'admin', id: 'admin', location: 'MAIN' };
@@ -219,6 +219,38 @@ test('period report: dispensing by department, staff and medicine; counts; recal
   assert.equal(run(s, 'report', { from: '2020-01-01', to: '2020-01-01' }).dispensed, 1);
   for (const bad of [{}, { from: day, to: '2000-01-01' }, { from: '2020-01-01', to: day }])
     assert.throws(() => run(s, 'report', bad), refused('INVALID'));
+});
+
+test('an open station dispenses with no sign-in; reports name the station', () => {
+  const s = fixtureState(pins);
+  const { station: st } = run(s, 'station-enroll', { name: 'الطوارئ ١' });
+  assert.equal(st.signIn, false);
+  const open = { role: 'kiosk', id: st.id, station: st.id, location: 'MAIN' };
+  const call = (action, p = {}) => processRequest(s, action, p, open, pins);
+  const r = call('scan', { raw: 'MN-NS-A' });
+  for (let step = 1; step <= r.required; step++) call('check', { session: r.session, step });
+  const receipt = call('take', { session: r.session, department: 'ER' });
+  assert.deepEqual([receipt.operator, receipt.station], [null, 'الطوارئ ١']);
+  // High Alert still needs an independent second person, with their own badge and PIN.
+  const ha = call('scan', { raw: 'MN-D10-A' });
+  assert.equal(ha.required, 2);
+  call('check', { session: ha.session, step: 1 });
+  assert.throws(() => call('check', { session: ha.session, step: 2 }), refused('AUTH'));
+  assert.throws(() => call('take', { session: ha.session, department: 'ER' }), refused('CHECK'));
+  call('check', { session: ha.session, step: 2, verifier: PHARMACIST });
+  assert.equal(call('take', { session: ha.session, department: 'ER' }).verifier, 'صيدلي تجريبي');
+  assert.ok(s.audit.filter(a => a.actor === st.id).every(a => a.stationName === 'الطوارئ ١'));
+
+  const day = today();
+  const report = run(s, 'report', { from: day, to: day });
+  assert.deepEqual(
+    report.byStaff.map(x => [x.name, x.dispensed]),
+    [
+      ['محطة الطوارئ ١', 2],
+      ['صيدلي تجريبي', 0],
+    ],
+  );
+  assert.equal(report.dispenseRows[0].operator, 'محطة الطوارئ ١');
 });
 
 test('report days follow Riyadh time', () => {

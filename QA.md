@@ -45,3 +45,10 @@
 - Found and fixed: on a brand-new database the first sign-in attempt failed (503) because the attempt counter ran before the tables were created. Found by the browser run; the counter now creates the schema first, with a test.
 - Chromium, real server, empty PostgreSQL database, live settings (origin http://localhost): unregistered screen → shared-key setup → staff, department, batch added → this browser registered as "الطوارئ ١" (cookie Secure, HttpOnly, SameSite=Strict) → nurse signed in and dispensed → pharmacist signed in with own badge and revoked the station → device refused at once. No console errors; no horizontal overflow at 390 px.
 - NOT RUN: a real Vercel production deployment with the new settings (the user sets the secrets), physical scanner acceptance testing, institutional approval.
+
+## V3.1 — open stations (no staff sign-in)
+
+- `npm test`: 65 passed. A registered station is open by default: it scans, checks and dispenses with no staff sign-in; the receipt and every audit record carry the station name; the operator is empty. Another station still cannot finish its dispense (SESSION). High Alert / LASA step 2 still refuses without a second person's badge and PIN, and records the verifier. A station enrolled with "require sign-in" refuses a scan with no operator (OPERATOR) and records both the member of staff and the station. Reports and CSV name "محطة <name>" where no staff member dispensed.
+- `npm run test:db`: 4 passed; the sign-in setting persists and is seen by another store instance.
+- Chromium, real server, empty PostgreSQL database: register the station (sign-in box unchecked by default) → scan and dispense at once with no sign-in → receipt shows the station → reload: still ready → list shows "جاهزة دائماً" → revoke stops it. No console errors.
+- NOT RUN: the production deployment of this version, physical scanners.

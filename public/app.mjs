@@ -43,6 +43,17 @@ let info = null,
   editingDepartment = null;
 // The staff member signed in at this station (per browser tab).
 const operatorKey = 'mednova.operator.v1';
+// The receiving department last chosen on this device, preselected next time.
+const departmentKey = 'mednova.department.v1';
+const lastDepartment = () => {
+  try {
+    return operator?.lastDepartment || localStorage.getItem(departmentKey);
+  } catch {
+    return operator?.lastDepartment || null;
+  }
+};
+// Open stations (the default) are always ready to scan; others need a staff sign-in first.
+const needsSignIn = () => !!info?.station?.signIn;
 const OPERATOR_ACTIONS = new Set(['scan', 'cancel', 'check', 'take', 'staff-logout']);
 let operator = null,
   lastActivity = Date.now();
@@ -232,7 +243,7 @@ function landingStory() {
   return `<section class="landing-story" aria-label="عن منصة MedNova"><div class="story-heading" data-reveal><div><span class="eyebrow">DESIGNED FOR SAFETY · 01</span><h2>ثلاث طبقات.<br><span>قرار واحد أوضح.</span></h2></div><p>من لحظة دخول العبوة إلى المخزون حتى تسجيل إخراجها. نظام مساند يجعل التحقق خطوة واضحة في سير العمل.</p></div><div class="story-grid"><article class="story-feature" data-reveal><div class="story-content"><span class="story-index">01 / IDENTIFY</span><span class="story-symbol">${icon('scan')}</span><h3>اعرف العبوة،<br>قبل إخراجها.</h3><p>مطابقة الرمز والتشغيلة والصلاحية مع السجل المعتمد. المسح المباشر دون قوائم أو خطوات إضافية.</p></div><div class="package-stage" aria-hidden="true"><div class="package-orbit"></div><img class="package-a" src="${assetSrc('assets/ringer.webp')}" alt="" loading="lazy" width="240" height="260"><img class="package-b" src="${assetSrc('assets/saline.webp')}" alt="" loading="lazy" width="240" height="260"><span class="package-label"><svg><use href="#ico-check"/></svg> BATCH MATCH</span></div></article><article class="story-card risk-story" data-reveal><span class="story-index">02 / DOUBLE CHECK</span><div class="story-symbol">${icon('shield')}</div><h3>تحقق مرتين.</h3><p>تنبيه واضح للأدوية المتشابهة وعالية الخطورة، وخطوتان منفصلتان قبل تسجيل الإخراج.</p><div class="story-steps"><span><b>01</b> التحقق الأول</span><span><b>02</b> التحقق الثاني</span></div></article><article class="story-card fefo-story" data-reveal><span class="story-index">03 / FEFO</span><div class="story-symbol">${icon('clock')}</div><h3>الأقرب انتهاءً أولاً.</h3><p>تنبيه عند وجود تشغيلة متاحة أسبق انتهاءً من الصنف نفسه، للمساعدة على تقليل الهدر.</p><div class="story-batches"><span><b>أقرب انتهاءً</b><i>أولوية الاستخدام</i></span><span>تشغيلة لاحقة</span></div></article></div><div class="story-bottom" data-reveal><div><span class="eyebrow">CONNECTED INVENTORY</span><h2>من الرف إلى السجل.</h2><p>الاستلام الذكي بالباركود، والرصيد المشترك، وسجل الحركات — في واجهة واحدة.</p><a class="story-link" href="?admin=1">إدارة المخزون <span>${icon('arrow')}</span></a></div><div class="story-photo" role="img" aria-label="صورة مرجعية لرف الأدوية"><span class="story-photo-caption">MEDNOVA · INVENTORY</span></div></div><a href="./" class="back-to-scan">${icon('scan')} العودة لمحطة المسح</a><p class="story-disclaimer">MedNova نظام مساند للتحقق، ولا يستبدل إجراءات سلامة الدواء أو التحقق المستقل المعتمد.</p></section>`;
 }
 function ready() {
-  if (!operator && !adminMode) return signIn();
+  if (!operator && !adminMode && needsSignIn()) return signIn();
   current = null;
   screen = 'idle';
   busy = false;
@@ -287,7 +298,7 @@ function showResult() {
   const canTake = !e && (!red || step === 2);
   const departments = current.departments || operator?.departments || [];
   const departmentField = canTake
-    ? `<div class="field department-field"><label for="department">القسم المستلم</label><select id="department" required><option value="">اختر القسم</option>${departments.map(d => `<option value="${esc(d.id)}" ${d.id === operator?.lastDepartment ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`
+    ? `<div class="field department-field"><label for="department">القسم المستلم</label><select id="department" required><option value="">اختر القسم</option>${departments.map(d => `<option value="${esc(d.id)}" ${d.id === lastDepartment() ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`
     : '';
   let primary = e
     ? `<button class="primary" id="next">${icon('scan')} العودة للمسح</button>`
@@ -319,7 +330,7 @@ function showResult() {
 function message(title, msg, kind = 'error', receipt = null) {
   screen = kind;
   render(
-    `<div class="message-icon ${kind === 'error' ? 'red' : ''}">${icon(kind === 'error' ? 'alert' : 'check')}</div>${statusStrip(kind === 'error' ? 'stop' : 'success', kind === 'error' ? 'موقوف · لم يُسجَّل أي إخراج' : 'تم تسجيل الإخراج')}<h1>${esc(title)}</h1><p>${esc(msg)}</p>${receipt ? `<p class="fine">المتبقي: ${esc(receipt.remaining)} عبوة · ${esc(receipt.lot)}</p>${receipt.department ? `<p class="receipt-who">القسم: <b>${esc(receipt.department)}</b> · المشغّل: <b>${esc(receipt.operator)}</b>${receipt.verifier ? ` · المراجع: <b>${esc(receipt.verifier)}</b>` : ''}</p>` : ''}${receipt.low ? `<p class="low-note" role="status">${icon('alert')} الرصيد منخفض: المتاح ${esc(packs(receipt.low.available))} · حد إعادة الطلب ${esc(receipt.low.min)}. أبلغ الصيدلية.</p>` : ''}` : ''}<div class="actions"><button id="next" class="primary">${icon('scan')} المسح التالي</button></div>`,
+    `<div class="message-icon ${kind === 'error' ? 'red' : ''}">${icon(kind === 'error' ? 'alert' : 'check')}</div>${statusStrip(kind === 'error' ? 'stop' : 'success', kind === 'error' ? 'موقوف · لم يُسجَّل أي إخراج' : 'تم تسجيل الإخراج')}<h1>${esc(title)}</h1><p>${esc(msg)}</p>${receipt ? `<p class="fine">المتبقي: ${esc(receipt.remaining)} عبوة · ${esc(receipt.lot)}</p>${receipt.department ? `<p class="receipt-who">القسم: <b>${esc(receipt.department)}</b> · ${receipt.operator ? 'المشغّل' : 'المحطة'}: <b>${esc(receipt.operator || receipt.station || '—')}</b>${receipt.verifier ? ` · المراجع: <b>${esc(receipt.verifier)}</b>` : ''}</p>` : ''}${receipt.low ? `<p class="low-note" role="status">${icon('alert')} الرصيد منخفض: المتاح ${esc(packs(receipt.low.available))} · حد إعادة الطلب ${esc(receipt.low.min)}. أبلغ الصيدلية.</p>` : ''}` : ''}<div class="actions"><button id="next" class="primary">${icon('scan')} المسح التالي</button></div>`,
     'message-stage',
     '',
     kind === 'error' ? 'stop' : 'success',
@@ -429,7 +440,10 @@ async function take() {
   setBusy(true);
   try {
     const r = await api('take', { session: current.session, department: select.value });
-    setOperator({ ...operator, lastDepartment: select.value });
+    if (operator) setOperator({ ...operator, lastDepartment: select.value });
+    try {
+      localStorage.setItem(departmentKey, select.value);
+    } catch {}
     current = null;
     message(
       'تم تسجيل الإخراج',
@@ -956,16 +970,17 @@ function stationSection(d) {
   const rows = (d.stations || [])
     .map(
       x =>
-        `<tr><td>${esc(x.name)}</td><td dir="ltr">${esc(x.location)}</td><td dir="ltr">${esc(day(x.enrolledAt))}</td><td dir="ltr">${esc(day(x.until))}</td><td><button data-revoke-station="${esc(x.id)}" data-name="${esc(x.name)}">إلغاء التسجيل</button></td></tr>`,
+        `<tr><td>${esc(x.name)}</td><td>${x.signIn ? 'بدخول الموظف' : 'جاهزة دائماً'}</td><td dir="ltr">${esc(x.location)}</td><td dir="ltr">${esc(day(x.enrolledAt))}</td><td dir="ltr">${esc(day(x.until))}</td><td><button data-revoke-station="${esc(x.id)}" data-name="${esc(x.name)}">إلغاء التسجيل</button></td></tr>`,
     )
     .join('');
-  return `<section class="stage" id="stations"><div class="stage-inner"><span class="eyebrow">STATIONS / DEVICES</span><h2>محطات الصرف</h2><p class="notice">يُسمح بالمسح والصرف من الأجهزة المسجلة هنا فقط. لتسجيل جهاز: افتح هذه الصفحة على الجهاز نفسه وسجّل دخولك، ثم سمِّه واضغط «سجّل هذا الجهاز». ألغِ تسجيل أي جهاز مفقود أو مستبدل فوراً.</p><div class="table-wrap"><table><thead><tr><th>المحطة</th><th>الموقع</th><th>سُجّلت</th><th>ينتهي التسجيل</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5">لا توجد محطات مسجلة.</td></tr>'}</tbody></table></div><form id="station-form" class="admin-form inline-form" autocomplete="off"><div class="field"><label for="station-name">اسم هذا الجهاز</label><input id="station-name" name="name" required maxlength="40" placeholder="مثال: الطوارئ ١"></div><button class="primary" style="flex:none">${icon('scan')} سجّل هذا الجهاز كمحطة</button><div class="form-error" id="station-error" role="alert"></div></form></div></section>`;
+  return `<section class="stage" id="stations"><div class="stage-inner"><span class="eyebrow">STATIONS / DEVICES</span><h2>محطات الصرف</h2><p class="notice">يُسمح بالمسح والصرف من الأجهزة المسجلة هنا فقط. لتسجيل جهاز: افتح هذه الصفحة على الجهاز نفسه وسجّل دخولك، ثم سمِّه واضغط «سجّل هذا الجهاز». المحطة جاهزة دائماً للمسح دون دخول الموظف، ويُسجَّل اسمها مع كل صرف؛ لذا ضعها في مكان آمن. ألغِ تسجيل أي جهاز مفقود أو مستبدل فوراً.</p><div class="table-wrap"><table><thead><tr><th>المحطة</th><th>طريقة العمل</th><th>الموقع</th><th>سُجّلت</th><th>ينتهي التسجيل</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">لا توجد محطات مسجلة.</td></tr>'}</tbody></table></div><form id="station-form" class="admin-form inline-form" autocomplete="off"><div class="field"><label for="station-name">اسم هذا الجهاز</label><input id="station-name" name="name" required maxlength="40" placeholder="مثال: الطوارئ ١"></div><label class="inline-check"><input name="signIn" type="checkbox"> اطلب دخول الموظف ببطاقته (لمكان مشترك أو غير مؤمَّن)</label><button class="primary" style="flex:none">${icon('scan')} سجّل هذا الجهاز كمحطة</button><div class="form-error" id="station-error" role="alert"></div></form></div></section>`;
 }
 function bindStations() {
   document.querySelector('#station-form').onsubmit = async e => {
     e.preventDefault();
     try {
-      const r = await api('station-enroll', { name: e.target.elements.name.value });
+      const f = e.target.elements;
+      const r = await api('station-enroll', { name: f.name.value, signIn: f.signIn.checked });
       toast(`سُجّل هذا الجهاز: «${r.station.name}». افتح «محطة المسح» للبدء.`);
       await adminPage();
       document.querySelector('#stations')?.scrollIntoView({ block: 'start' });
@@ -1193,6 +1208,8 @@ async function init() {
   }
   try {
     info = await api('status', { admin: adminMode });
+    // A station that no longer asks for sign-in forgets any earlier one.
+    if (!adminMode && info.station && !needsSignIn()) setOperator(null);
     setMode();
     if (!info.authorized) authForm(adminMode ? 'admin' : 'device');
     else if (adminMode) {
