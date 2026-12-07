@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="experience.css" />
     <link rel="stylesheet" href="asset-library.css" />
     <link rel="stylesheet" href="staff.css" />
+    <link rel="stylesheet" href="kiosk.css" />
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" style="display: none" aria-hidden="true">
@@ -80,6 +81,32 @@
               stroke-linecap="round"
             /></svg
           ><span>ملء الشاشة</span></button
+        ><button
+          type="button"
+          class="sound-toggle"
+          id="sound-toggle"
+          data-mode="all"
+          aria-label="الصوت: صوت وكلام — اضغط للتبديل"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+            <path
+              class="wave"
+              d="M15.5 9a4.2 4.2 0 0 1 0 6m2.6-8.6a7.8 7.8 0 0 1 0 11.2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+            />
+            <path
+              class="mute"
+              d="m16 9.5 5 5m0-5-5 5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+            /></svg
+          ><span>صوت وكلام</span></button
         ><span id="mode" class="mode">جارٍ الاتصال</span
         ><button class="wake" id="wake" type="button" aria-label="إبقاء الشاشة نشطة">
           <svg><use href="#ico-power" /></svg><span id="wake-text">الشاشة نشطة</span></button
@@ -93,7 +120,7 @@
     <footer>
       <span dir="ltr">MEDNOVA <b> / </b> MEDICATION SAFETY</span
       ><span id="footer-status">نظام مساند للتحقق • لا يغني عن إجراءات السلامة المعتمدة</span
-      ><span dir="ltr" class="version">MEDNOVA / 02.3</span>
+      ><span dir="ltr" class="version">MEDNOVA / 02.4</span>
     </footer>
     <script type="module" src="app.mjs"></script>
     <script type="module" src="studio.mjs"></script>

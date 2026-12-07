@@ -3971,10 +3971,6 @@ body.kiosk-mode footer .version {
   color: #0d5a60;
 }
 /* FEFO is a hard stop, not advice: mark it with a solid edge. */
-.alert.blocked {
-  border-inline-start: 5px solid #b85d00;
-}
-
 .department-field {
   margin: 14px 0 4px;
 }
@@ -4039,6 +4035,173 @@ body.kiosk-mode footer .version {
   }
   .operator-who small {
     display: none;
+  }
+}
+</style>
+    <style>
+/* 2.4 — scan station states: one colour-coded line readable from a distance, a focused
+   layout while a medicine is on screen, the sound toggle and a wrapping mobile header. */
+
+/* Sound toggle in the header */
+.sound-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #28536b;
+  border: 1px solid #dce8ef;
+  background: #f5f9fc;
+  border-radius: 12px;
+  padding: 8px 12px;
+  min-height: 44px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sound-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+.sound-toggle .mute {
+  display: none;
+}
+.sound-toggle[data-mode='all'] {
+  background: #dceeea;
+  color: #155d52;
+}
+.sound-toggle[data-mode='tones'] .wave {
+  opacity: 0.45;
+}
+.sound-toggle[data-mode='off'] {
+  color: #7a8a97;
+}
+.sound-toggle[data-mode='off'] .wave {
+  display: none;
+}
+.sound-toggle[data-mode='off'] .mute {
+  display: inline;
+}
+.sound-toggle:hover {
+  background: #e0eef5;
+}
+.sound-toggle:focus-visible {
+  outline: 3px solid #2b829c;
+  outline-offset: 3px;
+}
+
+/* Status strip */
+.status-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 11px 16px;
+  border-radius: 16px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.45;
+  border: 1px solid transparent;
+}
+.status-strip svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.status-ok {
+  background: #e3f3ef;
+  color: #0f5d50;
+  border-color: #bfe0d7;
+}
+.status-success {
+  background: #0f6d5e;
+  color: #fff;
+}
+.status-attention {
+  background: #fff1d6;
+  color: #7a3d00;
+  border-color: #efc777;
+}
+.status-stop {
+  background: #a51f38;
+  color: #fff;
+}
+.message-stage .status-strip {
+  justify-content: center;
+  margin-inline: auto;
+  max-width: 520px;
+}
+
+/* The stage carries the state at its edge, so it is visible even when scrolled. */
+.stage[data-state] {
+  border-top: 7px solid transparent;
+}
+.stage[data-state='ok'] {
+  border-top-color: #1b8a74;
+}
+.stage[data-state='success'] {
+  border-top-color: #0f6d5e;
+}
+.stage[data-state='attention'] {
+  border-top-color: #e0a019;
+}
+.stage[data-state='stop'] {
+  border-top-color: #a51f38;
+  background: linear-gradient(180deg, #fff6f7, #fff 260px);
+}
+
+/* Do-not-dispense alert: red, not amber. */
+.alert.stop {
+  background: #fff0f2;
+  border: 1px solid #e3a3b0;
+  border-inline-start: 6px solid #a51f38;
+  color: #85172c;
+}
+
+/* While a medicine is on screen the side panel gives way to the task. */
+.workspace.focus {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 980px;
+  margin-inline: auto;
+  width: 100%;
+}
+
+.fine {
+  font-size: 13px;
+}
+
+@media (max-width: 1020px) {
+  .sound-toggle span {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  /* Let the header wrap instead of overlapping the hospital logo. */
+  .top {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .header-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .hospital-lockup {
+    margin-inline-end: 0;
+  }
+  .sound-toggle {
+    width: 36px;
+    min-height: 37px;
+    padding: 7px;
+    justify-content: center;
+  }
+  .status-strip {
+    font-size: 16px;
+    padding: 10px 12px;
   }
 }
 </style>
@@ -4111,6 +4274,32 @@ body.kiosk-mode footer .version {
               stroke-linecap="round"
             /></svg
           ><span>ملء الشاشة</span></button
+        ><button
+          type="button"
+          class="sound-toggle"
+          id="sound-toggle"
+          data-mode="all"
+          aria-label="الصوت: صوت وكلام — اضغط للتبديل"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+            <path
+              class="wave"
+              d="M15.5 9a4.2 4.2 0 0 1 0 6m2.6-8.6a7.8 7.8 0 0 1 0 11.2"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+            />
+            <path
+              class="mute"
+              d="m16 9.5 5 5m0-5-5 5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+            /></svg
+          ><span>صوت وكلام</span></button
         ><span id="mode" class="mode">جارٍ الاتصال</span
         ><button class="wake" id="wake" type="button" aria-label="إبقاء الشاشة نشطة">
           <svg><use href="#ico-power" /></svg><span id="wake-text">الشاشة نشطة</span></button
@@ -4124,7 +4313,7 @@ body.kiosk-mode footer .version {
     <footer>
       <span dir="ltr">MEDNOVA <b> / </b> MEDICATION SAFETY</span
       ><span id="footer-status">نظام مساند للتحقق • لا يغني عن إجراءات السلامة المعتمدة</span
-      ><span dir="ltr" class="version">MEDNOVA / 02.3</span>
+      ><span dir="ltr" class="version">MEDNOVA / 02.4</span>
     </footer>
     <script>
 window.MEDNOVA_STATIC_DEMO = true;
@@ -5164,6 +5353,184 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     }
   }
 
+  // public/sound.mjs
+  var TONES = {
+    // Pack identified, nothing special.
+    ok: [[880, 0.09, "sine"]],
+    // High-alert / look-alike: a two-note call, twice.
+    attention: [
+      [988, 0.13, "triangle"],
+      [740, 0.13, "triangle"],
+      [0, 0.05],
+      [988, 0.13, "triangle"],
+      [740, 0.16, "triangle"]
+    ],
+    // Do not dispense: three low pulses.
+    stop: [
+      [311, 0.16, "square"],
+      [0, 0.07],
+      [311, 0.16, "square"],
+      [0, 0.07],
+      [262, 0.26, "square"]
+    ],
+    // Dispense recorded: rising pair.
+    success: [
+      [660, 0.09, "sine"],
+      [990, 0.15, "sine"]
+    ]
+  };
+  var toneSeconds = (name) => TONES[name].reduce((t, [, s]) => t + s, 0);
+  var SOUND_MODES = ["all", "tones", "off"];
+  var SOUND_LABELS = { all: "\u0635\u0648\u062A \u0648\u0643\u0644\u0627\u0645", tones: "\u0646\u063A\u0645\u0627\u062A \u0641\u0642\u0637", off: "\u0635\u0627\u0645\u062A" };
+  function riskWords(b, lang) {
+    const words = lang === "ar" ? [b.highAlert && "\u062F\u0648\u0627\u0621 \u0639\u0627\u0644\u064A \u0627\u0644\u062E\u0637\u0648\u0631\u0629", b.lasa && "\u062F\u0648\u0627\u0621 \u0645\u062A\u0634\u0627\u0628\u0647 \u0627\u0644\u0627\u0633\u0645 \u0623\u0648 \u0627\u0644\u0634\u0643\u0644"] : [b.highAlert && "high-alert medication", b.lasa && "look-alike sound-alike medication"];
+    return words.filter(Boolean).join(lang === "ar" ? " \u0648" : " and ");
+  }
+  function cueFor(event, data = {}) {
+    const b = data.batch || {};
+    switch (event) {
+      case "identified":
+        if (data.earlier)
+          return {
+            tone: "stop",
+            ar: `${b.nameAr}. \u0645\u0648\u0642\u0648\u0641. \u062A\u0648\u062C\u062F \u062A\u0634\u063A\u064A\u0644\u0629 \u0623\u0642\u0631\u0628 \u0627\u0646\u062A\u0647\u0627\u0621\u064B\u060C \u0627\u0645\u0633\u062D\u0647\u0627 \u0623\u0648\u0644\u0627\u064B.`,
+            en: `${b.name}. Stop. Use the batch that expires first.`
+          };
+        if (data.required)
+          return {
+            tone: "attention",
+            ar: `${b.nameAr}. \u062A\u0646\u0628\u064A\u0647: ${riskWords(b, "ar")}. \u0645\u0637\u0644\u0648\u0628 \u062A\u062D\u0642\u0642 \u0645\u0632\u062F\u0648\u062C.`,
+            en: `${b.name}. Caution: ${riskWords(b, "en")}. Double check required.`
+          };
+        return { tone: "ok", ar: b.nameAr, en: b.name };
+      case "verify-needed":
+        return {
+          tone: "attention",
+          ar: "\u0645\u0637\u0644\u0648\u0628 \u062A\u062D\u0642\u0642 \u0645\u0633\u062A\u0642\u0644 \u0645\u0646 \u0645\u0648\u0638\u0641 \u0622\u062E\u0631.",
+          en: "Independent check by a second person required."
+        };
+      case "verified":
+        return { tone: "ok", ar: "\u0627\u0643\u062A\u0645\u0644 \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0633\u062A\u0642\u0644.", en: "Independent check complete." };
+      case "dispensed":
+        return {
+          tone: "success",
+          ar: data.department ? `\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C \u0625\u0644\u0649 ${data.department}.` : "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C.",
+          en: "Dispense recorded."
+        };
+      case "stopped":
+        return {
+          tone: "stop",
+          ar: `\u062A\u0648\u0642\u0641. ${data.message || ""}`.trim(),
+          en: "Stop. Do not dispense."
+        };
+      case "refused":
+        return { tone: "stop", ar: data.message || "\u0644\u0645 \u064A\u064F\u0642\u0628\u0644.", en: "Not accepted." };
+      case "signed-in":
+        return { tone: "ok", ar: `\u0645\u0631\u062D\u0628\u0627\u064B ${data.name || ""}.`.trim(), en: "Signed in." };
+      default:
+        return null;
+    }
+  }
+  function createSound(env = globalThis) {
+    const storage = env.localStorage;
+    const synth = env.speechSynthesis;
+    const later = env.setTimeout?.bind(env) || setTimeout;
+    const forget = env.clearTimeout?.bind(env) || clearTimeout;
+    let pending = null;
+    let mode = "all";
+    try {
+      const saved = storage?.getItem("mednova.sound");
+      if (SOUND_MODES.includes(saved)) mode = saved;
+    } catch {
+    }
+    let audio = null;
+    function unlock() {
+      if (!env.AudioContext) return;
+      try {
+        audio ||= new env.AudioContext();
+        if (audio.state === "suspended") audio.resume();
+      } catch {
+      }
+    }
+    function play(name) {
+      if (!audio || !TONES[name]) return;
+      let at = audio.currentTime + 0.02;
+      const loud = name === "stop" ? 0.22 : 0.16;
+      for (const [freq, seconds, wave] of TONES[name]) {
+        if (freq) {
+          const osc = audio.createOscillator(), gain = audio.createGain();
+          osc.type = wave;
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(1e-4, at);
+          gain.gain.exponentialRampToValueAtTime(loud, at + 0.012);
+          gain.gain.exponentialRampToValueAtTime(1e-4, at + seconds);
+          osc.connect(gain).connect(audio.destination);
+          osc.start(at);
+          osc.stop(at + seconds + 0.02);
+        }
+        at += seconds;
+      }
+    }
+    function voices() {
+      try {
+        return synth?.getVoices?.() || [];
+      } catch {
+        return [];
+      }
+    }
+    function speak(cue2) {
+      if (!synth || !env.SpeechSynthesisUtterance) return;
+      const list = voices();
+      const arabic = list.find((v) => v.lang?.toLowerCase().startsWith("ar"));
+      const english = list.find((v) => v.lang?.toLowerCase().startsWith("en"));
+      const text = arabic ? cue2.ar : cue2.en;
+      if (!text) return;
+      const u = new env.SpeechSynthesisUtterance(text);
+      u.lang = arabic ? arabic.lang : "en-US";
+      u.voice = arabic || english || null;
+      u.rate = 0.95;
+      synth.speak(u);
+    }
+    function hush() {
+      forget(pending);
+      pending = null;
+      try {
+        synth?.cancel?.();
+      } catch {
+      }
+    }
+    function cue(event, data) {
+      if (mode === "off") return null;
+      const c = cueFor(event, data);
+      if (!c) return null;
+      unlock();
+      hush();
+      play(c.tone);
+      if (mode === "all")
+        pending = later(
+          () => {
+            pending = null;
+            speak(c);
+          },
+          Math.round(toneSeconds(c.tone) * 1e3) + 60
+        );
+      return c;
+    }
+    function setMode2(next) {
+      if (!SOUND_MODES.includes(next)) return mode;
+      mode = next;
+      try {
+        storage?.setItem("mednova.sound", mode);
+      } catch {
+      }
+      if (mode !== "all") hush();
+      return mode;
+    }
+    const cycle = () => setMode2(SOUND_MODES[(SOUND_MODES.indexOf(mode) + 1) % SOUND_MODES.length]);
+    voices();
+    return { cue, unlock, cycle, setMode: setMode2, mode: () => mode };
+  }
+
   // public/app.mjs
   var app = document.querySelector("#app");
   var banner = document.querySelector("#banner");
@@ -5213,6 +5580,20 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     operator = JSON.parse(sessionStorage.getItem(operatorKey));
   } catch {
   }
+  var sound = createSound();
+  var soundButton = document.querySelector("#sound-toggle");
+  function syncSoundButton() {
+    const mode = sound.mode();
+    soundButton.dataset.mode = mode;
+    soundButton.setAttribute("aria-label", `\u0627\u0644\u0635\u0648\u062A: ${SOUND_LABELS[mode]} \u2014 \u0627\u0636\u063A\u0637 \u0644\u0644\u062A\u0628\u062F\u064A\u0644`);
+    soundButton.querySelector("span").textContent = SOUND_LABELS[mode];
+  }
+  soundButton.onclick = () => {
+    sound.cycle();
+    syncSoundButton();
+    sound.cue("identified", { batch: { nameAr: "\u0627\u062E\u062A\u0628\u0627\u0631 \u0627\u0644\u0635\u0648\u062A", name: "Sound test" } });
+  };
+  syncSoundButton();
   function setOperator(value) {
     operator = value;
     try {
@@ -5309,11 +5690,14 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     const s = operator.staff;
     return `<div class="operator-bar" role="status"><span class="operator-who">${icon("shield")} <span>\u0627\u0644\u0645\u0634\u063A\u0651\u0644</span> <b>${esc(s.name)}</b> <small>${esc(ROLES[s.role] || "")}</small></span><button class="secondary" id="sign-out">\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062E\u0631\u0648\u062C</button></div>`;
   }
-  function render(body, cls = "result", extra = "") {
+  var STRIP_ICONS = { ok: "check", attention: "alert", stop: "alert", success: "check" };
+  var statusStrip = (state, text) => `<div class="status-strip status-${state}" role="status">${icon(STRIP_ICONS[state])}<span>${esc(text)}</span></div>`;
+  function render(body, cls = "result", extra = "", state = "") {
     clearTimeout(toastTimer);
     document.querySelector(".toast")?.remove();
     app.setAttribute("aria-busy", "false");
-    app.innerHTML = `<div class="pagewrap">${operatorBar()}<div class="workspace"><section class="stage ${cls}" aria-live="polite"><div class="stage-inner">${body}</div></section>${rail()}</div>${extra}</div>`;
+    const focus = !cls.includes("idle");
+    app.innerHTML = `<div class="pagewrap">${operatorBar()}<div class="workspace${focus ? " focus" : ""}"><section class="stage ${cls}"${state ? ` data-state="${state}"` : ""} aria-live="polite"><div class="stage-inner">${body}</div></section>${focus ? "" : rail()}</div>${extra}</div>`;
     document.querySelector("#sign-out")?.addEventListener("click", () => signOut());
   }
   function signIn(note = "") {
@@ -5326,7 +5710,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       ["MNS-DEMO-TECH", "9024", "\u0641\u0646\u064A \u0635\u064A\u062F\u0644\u064A\u0629", "\u0644\u0627 \u064A\u062A\u062D\u0642\u0642"]
     ];
     render(
-      `<div class="scan-heading"><span class="eyebrow">MEDNOVA / STAFF SIGN-IN</span><h1>\u0633\u062C\u0651\u0644 \u062F\u062E\u0648\u0644\u0643<span class="accent-period">.</span></h1><p class="lead">\u0627\u0645\u0633\u062D \u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0645\u0648\u0638\u0641\u060C \u062B\u0645 \u0623\u062F\u062E\u0644 \u0631\u0645\u0632\u0643 \u0627\u0644\u0633\u0631\u064A.<br>\u064A\u064F\u0633\u062C\u064E\u0651\u0644 \u0627\u0633\u0645\u0643 \u0645\u0639 \u0643\u0644 \u0639\u0645\u0644\u064A\u0629 \u0635\u0631\u0641.</p></div><form id="signin" class="signin-form" autocomplete="off"><div class="field"><label for="badge">\u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0645\u0648\u0638\u0641</label><input id="badge" name="badge" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div><div class="field"><label for="pin">\u0627\u0644\u0631\u0645\u0632 \u0627\u0644\u0633\u0631\u064A</label><input id="pin" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr"></div><div class="form-error" id="signin-error" role="alert">${esc(note)}</div><button class="primary">${icon("check")} \u062F\u062E\u0648\u0644</button></form><p class="fine">\u062A\u0646\u062A\u0647\u064A \u0627\u0644\u062C\u0644\u0633\u0629 \u062A\u0644\u0642\u0627\u0626\u064A\u0627\u064B \u0628\u0639\u062F 10 \u062F\u0642\u0627\u0626\u0642 \u062F\u0648\u0646 \u0627\u0633\u062A\u062E\u062F\u0627\u0645. \u0644\u0627 \u062A\u0634\u0627\u0631\u0643 \u0631\u0645\u0632\u0643 \u0627\u0644\u0633\u0631\u064A.</p>`,
+      `<div class="scan-heading"><span class="eyebrow">\u062A\u0633\u062C\u064A\u0644 \u062F\u062E\u0648\u0644 \u0627\u0644\u0645\u0648\u0638\u0641</span><h1>\u0633\u062C\u0651\u0644 \u062F\u062E\u0648\u0644\u0643<span class="accent-period">.</span></h1><p class="lead">\u0627\u0645\u0633\u062D \u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0645\u0648\u0638\u0641\u060C \u062B\u0645 \u0623\u062F\u062E\u0644 \u0631\u0645\u0632\u0643 \u0627\u0644\u0633\u0631\u064A.<br>\u064A\u064F\u0633\u062C\u064E\u0651\u0644 \u0627\u0633\u0645\u0643 \u0645\u0639 \u0643\u0644 \u0639\u0645\u0644\u064A\u0629 \u0635\u0631\u0641.</p></div><form id="signin" class="signin-form" autocomplete="off"><div class="field"><label for="badge">\u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0645\u0648\u0638\u0641</label><input id="badge" name="badge" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div><div class="field"><label for="pin">\u0627\u0644\u0631\u0645\u0632 \u0627\u0644\u0633\u0631\u064A</label><input id="pin" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr"></div><div class="form-error" id="signin-error" role="alert">${esc(note)}</div><button class="primary">${icon("check")} \u062F\u062E\u0648\u0644</button></form><p class="fine">\u062A\u0646\u062A\u0647\u064A \u0627\u0644\u062C\u0644\u0633\u0629 \u062A\u0644\u0642\u0627\u0626\u064A\u0627\u064B \u0628\u0639\u062F 10 \u062F\u0642\u0627\u0626\u0642 \u062F\u0648\u0646 \u0627\u0633\u062A\u062E\u062F\u0627\u0645. \u0644\u0627 \u062A\u0634\u0627\u0631\u0643 \u0631\u0645\u0632\u0643 \u0627\u0644\u0633\u0631\u064A.</p>`,
       "idle signin-stage",
       info?.mode === "demo" ? `<div class="demo-strip"><span>\u062F\u062E\u0648\u0644 \u062A\u062C\u0631\u064A\u0628\u064A:</span>${demoStaff.map(([badge, pin, role, verify]) => `<button data-badge="${badge}" data-pin="${pin}">${role} \xB7 <span dir="ltr">${pin}</span> \xB7 ${verify}</button>`).join("")}</div>` : ""
     );
@@ -5350,8 +5734,10 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         lastActivity = Date.now();
         busy = false;
         ready();
+        sound.cue("signed-in", r.staff);
       } catch (err) {
         busy = false;
+        sound.cue("refused", { message: err.message });
         form.pin.value = "";
         document.querySelector("#signin-error").textContent = err.message;
         form.pin.focus();
@@ -5386,7 +5772,14 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     return true;
   }
   for (const type of ["keydown", "pointerdown"])
-    addEventListener(type, () => lastActivity = Date.now(), true);
+    addEventListener(
+      type,
+      () => {
+        lastActivity = Date.now();
+        sound.unlock();
+      },
+      true
+    );
   setInterval(() => {
     if (!operator || adminMode || busy) return;
     if (Date.now() - lastActivity > (operator.idleMinutes || 10) * 6e4)
@@ -5402,7 +5795,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     busy = false;
     const bars = Array.from({ length: 18 }, () => "<i></i>").join("");
     render(
-      `<div class="scan-heading"><span class="eyebrow">MEDNOVA / SCAN STATION</span><h1>\u0627\u0645\u0633\u062D \u0627\u0644\u062F\u0648\u0627\u0621<span class="accent-period">.</span></h1><p class="lead">\u062A\u062D\u0642\u0642 \u0645\u0646 \u0627\u0644\u0639\u0628\u0648\u0629 \u0642\u0628\u0644 \u062A\u0633\u062C\u064A\u0644 \u0625\u062E\u0631\u0627\u062C\u0647\u0627.<br>\u0648\u062C\u0651\u0647 \u0642\u0627\u0631\u0626 \u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062F \u0646\u062D\u0648 \u0627\u0644\u0639\u0628\u0648\u0629 \u0644\u0644\u0628\u062F\u0621 \u0641\u0648\u0631\u0627\u064B.</p></div><div class="scanner-visual" aria-hidden="true"><div class="ring"></div><div class="barcode">${bars}</div><div class="laser"></div><span class="scanner-code">GS1 \xB7 READY</span></div><span class="ready-label"><span class="dot"></span> \u062C\u0627\u0647\u0632 \u0644\u0627\u0633\u062A\u0642\u0628\u0627\u0644 \u0627\u0644\u0645\u0633\u062D</span><form class="manual" id="manual">${icon("keyboard")}<input id="barcode" name="barcode" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="none" aria-label="\u0625\u062F\u062E\u0627\u0644 \u0628\u0627\u0631\u0643\u0648\u062F \u0627\u0644\u062F\u0648\u0627\u0621 \u064A\u062F\u0648\u064A\u0627\u064B" placeholder="Barcode / DataMatrix"><button type="submit">\u062A\u062D\u0642\u0642</button></form><p class="manual-note">\u0644\u0627 \u062A\u062D\u062A\u0627\u062C \u0644\u0644\u0636\u063A\u0637 \u0639\u0644\u0649 \u0623\u064A \u0632\u0631 \u0639\u0646\u062F \u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0642\u0627\u0631\u0626 \u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062F</p><a href="?view=about" class="learn-link">\u0639\u0646 MedNova <span aria-hidden="true">\u2197</span></a>`,
+      `<div class="scan-heading"><span class="eyebrow">\u0645\u062D\u0637\u0629 \u0627\u0644\u0645\u0633\u062D</span><h1>\u0627\u0645\u0633\u062D \u0627\u0644\u062F\u0648\u0627\u0621<span class="accent-period">.</span></h1><p class="lead">\u062A\u062D\u0642\u0642 \u0645\u0646 \u0627\u0644\u0639\u0628\u0648\u0629 \u0642\u0628\u0644 \u062A\u0633\u062C\u064A\u0644 \u0625\u062E\u0631\u0627\u062C\u0647\u0627.<br>\u0648\u062C\u0651\u0647 \u0642\u0627\u0631\u0626 \u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062F \u0646\u062D\u0648 \u0627\u0644\u0639\u0628\u0648\u0629 \u0644\u0644\u0628\u062F\u0621 \u0641\u0648\u0631\u0627\u064B.</p></div><div class="scanner-visual" aria-hidden="true"><div class="ring"></div><div class="barcode">${bars}</div><div class="laser"></div><span class="scanner-code">GS1 \xB7 READY</span></div><span class="ready-label"><span class="dot"></span> \u062C\u0627\u0647\u0632 \u0644\u0627\u0633\u062A\u0642\u0628\u0627\u0644 \u0627\u0644\u0645\u0633\u062D</span><form class="manual" id="manual">${icon("keyboard")}<input id="barcode" name="barcode" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="none" aria-label="\u0625\u062F\u062E\u0627\u0644 \u0628\u0627\u0631\u0643\u0648\u062F \u0627\u0644\u062F\u0648\u0627\u0621 \u064A\u062F\u0648\u064A\u0627\u064B" placeholder="Barcode / DataMatrix"><button type="submit">\u062A\u062D\u0642\u0642</button></form><p class="manual-note">\u0644\u0627 \u062A\u062D\u062A\u0627\u062C \u0644\u0644\u0636\u063A\u0637 \u0639\u0644\u0649 \u0623\u064A \u0632\u0631 \u0639\u0646\u062F \u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0642\u0627\u0631\u0626 \u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062F</p><a href="?view=about" class="learn-link">\u0639\u0646 MedNova <span aria-hidden="true">\u2197</span></a>`,
       "idle",
       info?.mode === "demo" ? `<div class="demo-strip"><span>\u0627\u062E\u062A\u0628\u0627\u0631 \u0633\u0631\u064A\u0639:</span><button data-demo="DEMO-NS-A">\u062F\u0648\u0627\u0621 \u0639\u0627\u062F\u064A</button><button data-demo="DEMO-D10-A">\u062A\u0623\u0643\u064A\u062F \u0645\u0632\u062F\u0648\u062C</button><button data-demo="DEMO-D5-B">\u0635\u0644\u0627\u062D\u064A\u0629 \u0623\u0642\u0631\u0628</button><button data-demo="DEMO-D5-A">\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0627\u0644\u0623\u0642\u0631\u0628</button></div>` : ""
     );
@@ -5419,11 +5812,17 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     const productImage = current.assetImage || (b.gtin ? "" : info?.mode === "demo" ? b.image : "");
     const red = r > 0;
     const risk = [b.lasa ? "LASA" : null, b.highAlert ? "HIGH ALERT" : null].filter(Boolean).join(" / ");
-    const tags = red ? `<span class="tag red">${icon("alert")} ${esc(risk)}</span>` : `<span class="tag">${icon("check")} \u062A\u0645 \u0627\u0644\u062A\u0639\u0631\u0641</span>`;
+    const tags = [
+      e && `<span class="tag red">${icon("clock")} FEFO</span>`,
+      red && `<span class="tag red">${icon("alert")} ${esc(risk)}</span>`,
+      !e && !red && `<span class="tag">${icon("check")} \u062A\u0645 \u0627\u0644\u062A\u0639\u0631\u0641</span>`
+    ].filter(Boolean).join("");
     const demo = info?.mode === "demo";
+    const riskAr = [b.highAlert && "\u062F\u0648\u0627\u0621 \u0639\u0627\u0644\u064A \u0627\u0644\u062E\u0637\u0648\u0631\u0629", b.lasa && "\u0645\u062A\u0634\u0627\u0628\u0647 \u0627\u0644\u0627\u0633\u0645 \u0623\u0648 \u0627\u0644\u0634\u0643\u0644"].filter(Boolean).join(" \xB7 ");
+    const [state, stateText] = e ? ["stop", "\u0645\u0648\u0642\u0648\u0641 \xB7 \u0644\u0627 \u062A\u0635\u0631\u0641 \u0647\u0630\u0647 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629"] : red && step < 2 ? ["attention", "\u062A\u0646\u0628\u064A\u0647 \xB7 " + riskAr] : red ? ["ok", "\u062A\u0645 \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0633\u062A\u0642\u0644 \xB7 \u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645 \u0648\u0623\u0643\u0651\u062F \u0627\u0644\u0625\u062E\u0631\u0627\u062C"] : ["ok", "\u0645\u0633\u0645\u0648\u062D \xB7 \u0637\u0627\u0628\u0642 \u0627\u0644\u0639\u0628\u0648\u0629 \u0645\u0639 \u0627\u0644\u0637\u0644\u0628 \u062B\u0645 \u0623\u0643\u0651\u062F"];
     let alert = "";
     if (e) {
-      alert = `<div class="alert amber blocked" role="alert"><h2>${icon("clock")} \u0645\u0648\u0642\u0648\u0641: \u062A\u0648\u062C\u062F \u062A\u0634\u063A\u064A\u0644\u0629 \u0623\u0642\u0631\u0628 \u0627\u0646\u062A\u0647\u0627\u0621\u064B</h2><p>\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0633\u062C\u064A\u0644 \u0635\u0631\u0641 \u0647\u0630\u0647 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u062D\u0627\u0644\u064A\u0627\u064B. \u0627\u0645\u0633\u062D \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0627\u0644\u062A\u0627\u0644\u064A\u0629 \u0623\u0648\u0644\u0627\u064B \u0648\u0641\u0642 \u0645\u0628\u062F\u0623 FEFO.</p><div class="earlier-detail">\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629: <b dir="ltr">${esc(e.lot)}</b> \xB7 \u0627\u0644\u0627\u0646\u062A\u0647\u0627\u0621: <b dir="ltr">${esc(e.expiry)}</b><br>\u0627\u0644\u0645\u062A\u0627\u062D: ${esc(e.quantity)} \xB7 ${esc(e.shelf)}</div></div>`;
+      alert = `<div class="alert stop" role="alert"><h2>${icon("clock")} \u062A\u0648\u062C\u062F \u062A\u0634\u063A\u064A\u0644\u0629 \u0623\u0642\u0631\u0628 \u0627\u0646\u062A\u0647\u0627\u0621\u064B</h2><p>\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0633\u062C\u064A\u0644 \u0635\u0631\u0641 \u0647\u0630\u0647 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u062D\u0627\u0644\u064A\u0627\u064B. \u0627\u0645\u0633\u062D \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0627\u0644\u062A\u0627\u0644\u064A\u0629 \u0623\u0648\u0644\u0627\u064B \u0648\u0641\u0642 \u0645\u0628\u062F\u0623 FEFO.</p><div class="earlier-detail">\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629: <b dir="ltr">${esc(e.lot)}</b> \xB7 \u0627\u0644\u0627\u0646\u062A\u0647\u0627\u0621: <b dir="ltr">${esc(e.expiry)}</b><br>\u0627\u0644\u0645\u062A\u0627\u062D: ${esc(e.quantity)} \xB7 ${esc(e.shelf)}</div></div>`;
     } else if (red && step === 0) {
       alert = `<div class="alert" role="alert"><h2>${icon("alert")} \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0623\u0648\u0644 \u0645\u0646 \u0627\u0644\u062F\u0648\u0627\u0621</h2><p>\u0631\u0627\u062C\u0639 \u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u062A\u0631\u0643\u064A\u0632 \u0648\u0627\u0644\u0634\u0643\u0644 \u0627\u0644\u062F\u0648\u0627\u0626\u064A \u0639\u0644\u0649 \u0627\u0644\u0639\u0628\u0648\u0629 \u0648\u0642\u0627\u0631\u0646\u0647\u0627 \u0628\u0627\u0644\u0637\u0644\u0628 \u0627\u0644\u0645\u0639\u062A\u0645\u062F.</p><div class="steps" aria-label="\u062E\u0637\u0648\u0629 1 \u0645\u0646 2"><span class="step done"></span><span class="step"></span></div><b>\u0627\u0644\u062A\u0623\u0643\u064A\u062F 1 \u0645\u0646 2 \xB7 ${esc(operator?.staff.name || "")}</b></div>`;
     } else if (red && step === 1) {
@@ -5436,7 +5835,10 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     const departmentField = canTake ? `<div class="field department-field"><label for="department">\u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u0644\u0645</label><select id="department" required><option value="">\u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645</option>${departments.map((d) => `<option value="${esc(d.id)}" ${d.id === operator?.lastDepartment ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select></div>` : "";
     let primary = e ? `<button class="primary" id="next">${icon("scan")} \u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0645\u0633\u062D</button>` : red && step === 0 ? `<button class="primary red" id="check">${icon("check")} \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0623\u0648\u0644</button>` : red && step === 1 ? `<button class="primary red" id="check">${icon("shield")} \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0633\u062A\u0642\u0644</button>` : `<button class="primary" id="take">${icon("box")} \u062A\u0623\u0643\u064A\u062F \u0625\u062E\u0631\u0627\u062C \u0639\u0628\u0648\u0629 \u0648\u0627\u062D\u062F\u0629</button>`;
     render(
-      `<div class="result-top"><span class="eyebrow">MEDICATION IDENTIFIED</span>${tags}</div><div class="product cinematic-product"><div><h1>${esc(b.nameAr)}</h1><div class="english" dir="ltr">${esc(b.name)}</div><div class="strength" dir="ltr">${esc(b.strength)} \xB7 ${esc(b.form)}</div></div>${productImage ? `<img src="${esc(assetSrc(productImage))}" alt="\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629 \u0644\u0644\u0645\u0646\u062A\u062C\u060C \u0648\u0644\u064A\u0633\u062A \u062F\u0644\u064A\u0644\u0627\u064B \u0644\u0644\u062A\u062D\u0642\u0642" data-hide-on-error>` : `<div class="image-placeholder">${icon("box")}</div>`}</div><div class="metadata"><div class="datum"><small>\u0631\u0642\u0645 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</small><b dir="ltr">${esc(b.lot)}</b></div><div class="datum"><small>\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0646\u062A\u0647\u0627\u0621</small><b dir="ltr">${fmt(b.expiry)}</b></div><div class="datum"><small>\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0627\u0644\u0645\u062A\u0627\u062D</small><b>${esc(b.quantity)} \u0639\u0628\u0648\u0629</b></div></div>${alert}${departmentField}<div class="actions">${primary}<button class="secondary" id="cancel">\u0625\u0644\u063A\u0627\u0621</button></div><p class="fine">${esc(b.shelf)} \xB7 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0625\u062E\u0631\u0627\u062C \u064A\u062E\u0635\u0645 \u0639\u0628\u0648\u0629 \u0648\u0627\u062D\u062F\u0629 \u0641\u0642\u0637. \u0627\u0644\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629\u061B \u0627\u0639\u062A\u0645\u062F \u0639\u0644\u0649 \u0645\u0644\u0635\u0642 \u0627\u0644\u0639\u0628\u0648\u0629 \u0648\u0627\u0644\u0637\u0644\u0628.</p>`
+      `${statusStrip(state, stateText)}<div class="result-top">${tags}</div><div class="product cinematic-product"><div><h1>${esc(b.nameAr)}</h1><div class="english" dir="ltr">${esc(b.name)}</div><div class="strength" dir="ltr">${esc(b.strength)} \xB7 ${esc(b.form)}</div></div>${productImage ? `<img src="${esc(assetSrc(productImage))}" alt="\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629 \u0644\u0644\u0645\u0646\u062A\u062C\u060C \u0648\u0644\u064A\u0633\u062A \u062F\u0644\u064A\u0644\u0627\u064B \u0644\u0644\u062A\u062D\u0642\u0642" data-hide-on-error>` : `<div class="image-placeholder">${icon("box")}</div>`}</div><div class="metadata"><div class="datum"><small>\u0631\u0642\u0645 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</small><b dir="ltr">${esc(b.lot)}</b></div><div class="datum"><small>\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0646\u062A\u0647\u0627\u0621</small><b dir="ltr">${fmt(b.expiry)}</b></div><div class="datum"><small>\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0627\u0644\u0645\u062A\u0627\u062D</small><b>${esc(b.quantity)} \u0639\u0628\u0648\u0629</b></div></div>${alert}${departmentField}<div class="actions">${primary}<button class="secondary" id="cancel">\u0625\u0644\u063A\u0627\u0621</button></div><p class="fine">${esc(b.shelf)} \xB7 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0625\u062E\u0631\u0627\u062C \u064A\u062E\u0635\u0645 \u0639\u0628\u0648\u0629 \u0648\u0627\u062D\u062F\u0629 \u0641\u0642\u0637. \u0627\u0644\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629\u061B \u0627\u0639\u062A\u0645\u062F \u0639\u0644\u0649 \u0645\u0644\u0635\u0642 \u0627\u0644\u0639\u0628\u0648\u0629 \u0648\u0627\u0644\u0637\u0644\u0628.</p>`,
+      "result",
+      "",
+      state
     );
     const photo = app.querySelector(".cinematic-product img");
     if (photo)
@@ -5462,8 +5864,10 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
   function message(title, msg, kind = "error", receipt = null) {
     screen = kind;
     render(
-      `<div class="message-icon ${kind === "error" ? "red" : ""}">${icon(kind === "error" ? "alert" : "check")}</div><span class="eyebrow">${kind === "error" ? "VERIFICATION STOPPED" : "STOCK UPDATED"}</span><h1>${esc(title)}</h1><p>${esc(msg)}</p>${receipt ? `<p class="fine">\u0627\u0644\u0645\u062A\u0628\u0642\u064A: ${esc(receipt.remaining)} \u0639\u0628\u0648\u0629 \xB7 ${esc(receipt.lot)}</p>${receipt.department ? `<p class="receipt-who">\u0627\u0644\u0642\u0633\u0645: <b>${esc(receipt.department)}</b> \xB7 \u0627\u0644\u0645\u0634\u063A\u0651\u0644: <b>${esc(receipt.operator)}</b>${receipt.verifier ? ` \xB7 \u0627\u0644\u0645\u0631\u0627\u062C\u0639: <b>${esc(receipt.verifier)}</b>` : ""}</p>` : ""}` : ""}<div class="actions"><button id="next" class="primary">${icon("scan")} \u0627\u0644\u0645\u0633\u062D \u0627\u0644\u062A\u0627\u0644\u064A</button></div>`,
-      "message-stage"
+      `<div class="message-icon ${kind === "error" ? "red" : ""}">${icon(kind === "error" ? "alert" : "check")}</div>${statusStrip(kind === "error" ? "stop" : "success", kind === "error" ? "\u0645\u0648\u0642\u0648\u0641 \xB7 \u0644\u0645 \u064A\u064F\u0633\u062C\u064E\u0651\u0644 \u0623\u064A \u0625\u062E\u0631\u0627\u062C" : "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C")}<h1>${esc(title)}</h1><p>${esc(msg)}</p>${receipt ? `<p class="fine">\u0627\u0644\u0645\u062A\u0628\u0642\u064A: ${esc(receipt.remaining)} \u0639\u0628\u0648\u0629 \xB7 ${esc(receipt.lot)}</p>${receipt.department ? `<p class="receipt-who">\u0627\u0644\u0642\u0633\u0645: <b>${esc(receipt.department)}</b> \xB7 \u0627\u0644\u0645\u0634\u063A\u0651\u0644: <b>${esc(receipt.operator)}</b>${receipt.verifier ? ` \xB7 \u0627\u0644\u0645\u0631\u0627\u062C\u0639: <b>${esc(receipt.verifier)}</b>` : ""}</p>` : ""}` : ""}<div class="actions"><button id="next" class="primary">${icon("scan")} \u0627\u0644\u0645\u0633\u062D \u0627\u0644\u062A\u0627\u0644\u064A</button></div>`,
+      "message-stage",
+      "",
+      kind === "error" ? "stop" : "success"
     );
     document.querySelector("#next").onclick = ready;
   }
@@ -5481,10 +5885,14 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     try {
       current = await api("scan", { raw });
       showResult();
+      sound.cue("identified", current);
     } catch (e) {
       current = null;
       busy = false;
-      if (!operatorLost(e)) message("\u062A\u0639\u0630\u0651\u0631 \u0627\u0644\u062A\u062D\u0642\u0642", e.message);
+      if (!operatorLost(e)) {
+        message("\u062A\u0639\u0630\u0651\u0631 \u0627\u0644\u062A\u062D\u0642\u0642", e.message);
+        sound.cue("stopped", { message: e.message });
+      }
     } finally {
       busy = false;
       app.setAttribute("aria-busy", "false");
@@ -5534,16 +5942,19 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         current.step = v.step;
         if (v.verifier) current.verifier = v.verifier;
         showResult();
+        sound.cue(v.step === 1 ? "verify-needed" : "verified");
       }
     } catch (e) {
       if (operatorLost(e)) return;
       if (["NETWORK", "PIN", "LOCKED", "AUTH", "VERIFIER"].includes(e.code)) {
         toast(e.message, true);
+        sound.cue("refused", { message: e.message });
         const pin = document.querySelector("#verifier-pin");
         if (pin) pin.value = "";
       } else {
         current = null;
         message("\u062A\u0639\u0630\u0651\u0631 \u0627\u0644\u062A\u062D\u0642\u0642", e.message);
+        sound.cue("stopped", { message: e.message });
       }
     } finally {
       setBusy(false);
@@ -5554,6 +5965,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     const select = document.querySelector("#department");
     if (!select?.value) {
       toast("\u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u0644\u0645 \u0642\u0628\u0644 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0625\u062E\u0631\u0627\u062C.", true);
+      sound.cue("refused", { message: "\u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u0644\u0645." });
       return select?.focus();
     }
     setBusy(true);
@@ -5567,12 +5979,16 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         "success",
         r
       );
+      sound.cue("dispensed", r);
     } catch (e) {
       if (operatorLost(e)) return;
-      if (["NETWORK", "DEPARTMENT"].includes(e.code)) toast(e.message, true);
-      else {
+      if (["NETWORK", "DEPARTMENT"].includes(e.code)) {
+        toast(e.message, true);
+        sound.cue("refused", { message: e.message });
+      } else {
         current = null;
         message("\u0644\u0645 \u064A\u0633\u062C\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C", e.message);
+        sound.cue("stopped", { message: e.message });
       }
     } finally {
       setBusy(false);

@@ -3,6 +3,7 @@ import { newState, processRequest } from './engine.mjs';
 import { inventoryAnalytics } from './analytics.mjs';
 import { mountAssetLibrary } from './asset-library.mjs';
 import { ROLES } from './staff.mjs';
+import { createSound, SOUND_LABELS } from './sound.mjs';
 const app = document.querySelector('#app'),
   banner = document.querySelector('#banner'),
   modeEl = document.querySelector('#mode'),
@@ -58,6 +59,20 @@ let operator = null,
 try {
   operator = JSON.parse(sessionStorage.getItem(operatorKey));
 } catch {}
+const sound = createSound();
+const soundButton = document.querySelector('#sound-toggle');
+function syncSoundButton() {
+  const mode = sound.mode();
+  soundButton.dataset.mode = mode;
+  soundButton.setAttribute('aria-label', `الصوت: ${SOUND_LABELS[mode]} — اضغط للتبديل`);
+  soundButton.querySelector('span').textContent = SOUND_LABELS[mode];
+}
+soundButton.onclick = () => {
+  sound.cycle();
+  syncSoundButton();
+  sound.cue('identified', { batch: { nameAr: 'اختبار الصوت', name: 'Sound test' } });
+};
+syncSoundButton();
 function setOperator(value) {
   operator = value;
   try {
@@ -159,12 +174,18 @@ function operatorBar() {
   const s = operator.staff;
   return `<div class="operator-bar" role="status"><span class="operator-who">${icon('shield')} <span>المشغّل</span> <b>${esc(s.name)}</b> <small>${esc(ROLES[s.role] || '')}</small></span><button class="secondary" id="sign-out">تسجيل الخروج</button></div>`;
 }
-function render(body, cls = 'result', extra = '') {
+// A large, colour-coded line that can be read from a distance: allowed, caution, stop, done.
+const STRIP_ICONS = { ok: 'check', attention: 'alert', stop: 'alert', success: 'check' };
+const statusStrip = (state, text) =>
+  `<div class="status-strip status-${state}" role="status">${icon(STRIP_ICONS[state])}<span>${esc(text)}</span></div>`;
+function render(body, cls = 'result', extra = '', state = '') {
   // A message about the previous screen must not linger over the next one.
   clearTimeout(toastTimer);
   document.querySelector('.toast')?.remove();
   app.setAttribute('aria-busy', 'false');
-  app.innerHTML = `<div class="pagewrap">${operatorBar()}<div class="workspace"><section class="stage ${cls}" aria-live="polite"><div class="stage-inner">${body}</div></section>${rail()}</div>${extra}</div>`;
+  // Outside the idle screen the decorative side panel gives way to the task.
+  const focus = !cls.includes('idle');
+  app.innerHTML = `<div class="pagewrap">${operatorBar()}<div class="workspace${focus ? ' focus' : ''}"><section class="stage ${cls}"${state ? ` data-state="${state}"` : ''} aria-live="polite"><div class="stage-inner">${body}</div></section>${focus ? '' : rail()}</div>${extra}</div>`;
   document.querySelector('#sign-out')?.addEventListener('click', () => signOut());
 }
 // Sign-in screen for the staff member who will use the station.
@@ -178,7 +199,7 @@ function signIn(note = '') {
     ['MNS-DEMO-TECH', '9024', 'فني صيدلية', 'لا يتحقق'],
   ];
   render(
-    `<div class="scan-heading"><span class="eyebrow">MEDNOVA / STAFF SIGN-IN</span><h1>سجّل دخولك<span class="accent-period">.</span></h1><p class="lead">امسح بطاقة الموظف، ثم أدخل رمزك السري.<br>يُسجَّل اسمك مع كل عملية صرف.</p></div><form id="signin" class="signin-form" autocomplete="off"><div class="field"><label for="badge">بطاقة الموظف</label><input id="badge" name="badge" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div><div class="field"><label for="pin">الرمز السري</label><input id="pin" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr"></div><div class="form-error" id="signin-error" role="alert">${esc(note)}</div><button class="primary">${icon('check')} دخول</button></form><p class="fine">تنتهي الجلسة تلقائياً بعد 10 دقائق دون استخدام. لا تشارك رمزك السري.</p>`,
+    `<div class="scan-heading"><span class="eyebrow">تسجيل دخول الموظف</span><h1>سجّل دخولك<span class="accent-period">.</span></h1><p class="lead">امسح بطاقة الموظف، ثم أدخل رمزك السري.<br>يُسجَّل اسمك مع كل عملية صرف.</p></div><form id="signin" class="signin-form" autocomplete="off"><div class="field"><label for="badge">بطاقة الموظف</label><input id="badge" name="badge" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div><div class="field"><label for="pin">الرمز السري</label><input id="pin" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr"></div><div class="form-error" id="signin-error" role="alert">${esc(note)}</div><button class="primary">${icon('check')} دخول</button></form><p class="fine">تنتهي الجلسة تلقائياً بعد 10 دقائق دون استخدام. لا تشارك رمزك السري.</p>`,
     'idle signin-stage',
     info?.mode === 'demo'
       ? `<div class="demo-strip"><span>دخول تجريبي:</span>${demoStaff.map(([badge, pin, role, verify]) => `<button data-badge="${badge}" data-pin="${pin}">${role} · <span dir="ltr">${pin}</span> · ${verify}</button>`).join('')}</div>`
@@ -205,8 +226,10 @@ function signIn(note = '') {
       lastActivity = Date.now();
       busy = false;
       ready();
+      sound.cue('signed-in', r.staff);
     } catch (err) {
       busy = false;
+      sound.cue('refused', { message: err.message });
       form.pin.value = '';
       document.querySelector('#signin-error').textContent = err.message;
       form.pin.focus();
@@ -241,7 +264,14 @@ function operatorLost(e) {
   return true;
 }
 for (const type of ['keydown', 'pointerdown'])
-  addEventListener(type, () => (lastActivity = Date.now()), true);
+  addEventListener(
+    type,
+    () => {
+      lastActivity = Date.now();
+      sound.unlock();
+    },
+    true,
+  );
 setInterval(() => {
   if (!operator || adminMode || busy) return;
   if (Date.now() - lastActivity > (operator.idleMinutes || 10) * 60000)
@@ -257,7 +287,7 @@ function ready() {
   busy = false;
   const bars = Array.from({ length: 18 }, () => '<i></i>').join('');
   render(
-    `<div class="scan-heading"><span class="eyebrow">MEDNOVA / SCAN STATION</span><h1>امسح الدواء<span class="accent-period">.</span></h1><p class="lead">تحقق من العبوة قبل تسجيل إخراجها.<br>وجّه قارئ الباركود نحو العبوة للبدء فوراً.</p></div><div class="scanner-visual" aria-hidden="true"><div class="ring"></div><div class="barcode">${bars}</div><div class="laser"></div><span class="scanner-code">GS1 · READY</span></div><span class="ready-label"><span class="dot"></span> جاهز لاستقبال المسح</span><form class="manual" id="manual">${icon('keyboard')}<input id="barcode" name="barcode" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="none" aria-label="إدخال باركود الدواء يدوياً" placeholder="Barcode / DataMatrix"><button type="submit">تحقق</button></form><p class="manual-note">لا تحتاج للضغط على أي زر عند استخدام قارئ الباركود</p><a href="?view=about" class="learn-link">عن MedNova <span aria-hidden="true">↗</span></a>`,
+    `<div class="scan-heading"><span class="eyebrow">محطة المسح</span><h1>امسح الدواء<span class="accent-period">.</span></h1><p class="lead">تحقق من العبوة قبل تسجيل إخراجها.<br>وجّه قارئ الباركود نحو العبوة للبدء فوراً.</p></div><div class="scanner-visual" aria-hidden="true"><div class="ring"></div><div class="barcode">${bars}</div><div class="laser"></div><span class="scanner-code">GS1 · READY</span></div><span class="ready-label"><span class="dot"></span> جاهز لاستقبال المسح</span><form class="manual" id="manual">${icon('keyboard')}<input id="barcode" name="barcode" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="none" aria-label="إدخال باركود الدواء يدوياً" placeholder="Barcode / DataMatrix"><button type="submit">تحقق</button></form><p class="manual-note">لا تحتاج للضغط على أي زر عند استخدام قارئ الباركود</p><a href="?view=about" class="learn-link">عن MedNova <span aria-hidden="true">↗</span></a>`,
     'idle',
     info?.mode === 'demo'
       ? `<div class="demo-strip"><span>اختبار سريع:</span><button data-demo="DEMO-NS-A">دواء عادي</button><button data-demo="DEMO-D10-A">تأكيد مزدوج</button><button data-demo="DEMO-D5-B">صلاحية أقرب</button><button data-demo="DEMO-D5-A">التشغيلة الأقرب</button></div>`
@@ -280,13 +310,27 @@ function showResult() {
   const risk = [b.lasa ? 'LASA' : null, b.highAlert ? 'HIGH ALERT' : null]
     .filter(Boolean)
     .join(' / ');
-  const tags = red
-    ? `<span class="tag red">${icon('alert')} ${esc(risk)}</span>`
-    : `<span class="tag">${icon('check')} تم التعرف</span>`;
+  const tags = [
+    e && `<span class="tag red">${icon('clock')} FEFO</span>`,
+    red && `<span class="tag red">${icon('alert')} ${esc(risk)}</span>`,
+    !e && !red && `<span class="tag">${icon('check')} تم التعرف</span>`,
+  ]
+    .filter(Boolean)
+    .join('');
   const demo = info?.mode === 'demo';
+  const riskAr = [b.highAlert && 'دواء عالي الخطورة', b.lasa && 'متشابه الاسم أو الشكل']
+    .filter(Boolean)
+    .join(' · ');
+  const [state, stateText] = e
+    ? ['stop', 'موقوف · لا تصرف هذه التشغيلة']
+    : red && step < 2
+      ? ['attention', 'تنبيه · ' + riskAr]
+      : red
+        ? ['ok', 'تم التحقق المستقل · اختر القسم وأكّد الإخراج']
+        : ['ok', 'مسموح · طابق العبوة مع الطلب ثم أكّد'];
   let alert = '';
   if (e) {
-    alert = `<div class="alert amber blocked" role="alert"><h2>${icon('clock')} موقوف: توجد تشغيلة أقرب انتهاءً</h2><p>لا يمكن تسجيل صرف هذه التشغيلة حالياً. امسح التشغيلة التالية أولاً وفق مبدأ FEFO.</p><div class="earlier-detail">التشغيلة: <b dir="ltr">${esc(e.lot)}</b> · الانتهاء: <b dir="ltr">${esc(e.expiry)}</b><br>المتاح: ${esc(e.quantity)} · ${esc(e.shelf)}</div></div>`;
+    alert = `<div class="alert stop" role="alert"><h2>${icon('clock')} توجد تشغيلة أقرب انتهاءً</h2><p>لا يمكن تسجيل صرف هذه التشغيلة حالياً. امسح التشغيلة التالية أولاً وفق مبدأ FEFO.</p><div class="earlier-detail">التشغيلة: <b dir="ltr">${esc(e.lot)}</b> · الانتهاء: <b dir="ltr">${esc(e.expiry)}</b><br>المتاح: ${esc(e.quantity)} · ${esc(e.shelf)}</div></div>`;
   } else if (red && step === 0) {
     alert = `<div class="alert" role="alert"><h2>${icon('alert')} التحقق الأول من الدواء</h2><p>راجع الاسم والتركيز والشكل الدوائي على العبوة وقارنها بالطلب المعتمد.</p><div class="steps" aria-label="خطوة 1 من 2"><span class="step done"></span><span class="step"></span></div><b>التأكيد 1 من 2 · ${esc(operator?.staff.name || '')}</b></div>`;
   } else if (red && step === 1) {
@@ -307,7 +351,10 @@ function showResult() {
         ? `<button class="primary red" id="check">${icon('shield')} تأكيد التحقق المستقل</button>`
         : `<button class="primary" id="take">${icon('box')} تأكيد إخراج عبوة واحدة</button>`;
   render(
-    `<div class="result-top"><span class="eyebrow">MEDICATION IDENTIFIED</span>${tags}</div><div class="product cinematic-product"><div><h1>${esc(b.nameAr)}</h1><div class="english" dir="ltr">${esc(b.name)}</div><div class="strength" dir="ltr">${esc(b.strength)} · ${esc(b.form)}</div></div>${productImage ? `<img src="${esc(assetSrc(productImage))}" alt="صورة مرجعية للمنتج، وليست دليلاً للتحقق" data-hide-on-error>` : `<div class="image-placeholder">${icon('box')}</div>`}</div><div class="metadata"><div class="datum"><small>رقم التشغيلة</small><b dir="ltr">${esc(b.lot)}</b></div><div class="datum"><small>تاريخ الانتهاء</small><b dir="ltr">${fmt(b.expiry)}</b></div><div class="datum"><small>المخزون المتاح</small><b>${esc(b.quantity)} عبوة</b></div></div>${alert}${departmentField}<div class="actions">${primary}<button class="secondary" id="cancel">إلغاء</button></div><p class="fine">${esc(b.shelf)} · تأكيد الإخراج يخصم عبوة واحدة فقط. الصورة مرجعية؛ اعتمد على ملصق العبوة والطلب.</p>`,
+    `${statusStrip(state, stateText)}<div class="result-top">${tags}</div><div class="product cinematic-product"><div><h1>${esc(b.nameAr)}</h1><div class="english" dir="ltr">${esc(b.name)}</div><div class="strength" dir="ltr">${esc(b.strength)} · ${esc(b.form)}</div></div>${productImage ? `<img src="${esc(assetSrc(productImage))}" alt="صورة مرجعية للمنتج، وليست دليلاً للتحقق" data-hide-on-error>` : `<div class="image-placeholder">${icon('box')}</div>`}</div><div class="metadata"><div class="datum"><small>رقم التشغيلة</small><b dir="ltr">${esc(b.lot)}</b></div><div class="datum"><small>تاريخ الانتهاء</small><b dir="ltr">${fmt(b.expiry)}</b></div><div class="datum"><small>المخزون المتاح</small><b>${esc(b.quantity)} عبوة</b></div></div>${alert}${departmentField}<div class="actions">${primary}<button class="secondary" id="cancel">إلغاء</button></div><p class="fine">${esc(b.shelf)} · تأكيد الإخراج يخصم عبوة واحدة فقط. الصورة مرجعية؛ اعتمد على ملصق العبوة والطلب.</p>`,
+    'result',
+    '',
+    state,
   );
   const photo = app.querySelector('.cinematic-product img');
   if (photo)
@@ -334,8 +381,10 @@ function showResult() {
 function message(title, msg, kind = 'error', receipt = null) {
   screen = kind;
   render(
-    `<div class="message-icon ${kind === 'error' ? 'red' : ''}">${icon(kind === 'error' ? 'alert' : 'check')}</div><span class="eyebrow">${kind === 'error' ? 'VERIFICATION STOPPED' : 'STOCK UPDATED'}</span><h1>${esc(title)}</h1><p>${esc(msg)}</p>${receipt ? `<p class="fine">المتبقي: ${esc(receipt.remaining)} عبوة · ${esc(receipt.lot)}</p>${receipt.department ? `<p class="receipt-who">القسم: <b>${esc(receipt.department)}</b> · المشغّل: <b>${esc(receipt.operator)}</b>${receipt.verifier ? ` · المراجع: <b>${esc(receipt.verifier)}</b>` : ''}</p>` : ''}` : ''}<div class="actions"><button id="next" class="primary">${icon('scan')} المسح التالي</button></div>`,
+    `<div class="message-icon ${kind === 'error' ? 'red' : ''}">${icon(kind === 'error' ? 'alert' : 'check')}</div>${statusStrip(kind === 'error' ? 'stop' : 'success', kind === 'error' ? 'موقوف · لم يُسجَّل أي إخراج' : 'تم تسجيل الإخراج')}<h1>${esc(title)}</h1><p>${esc(msg)}</p>${receipt ? `<p class="fine">المتبقي: ${esc(receipt.remaining)} عبوة · ${esc(receipt.lot)}</p>${receipt.department ? `<p class="receipt-who">القسم: <b>${esc(receipt.department)}</b> · المشغّل: <b>${esc(receipt.operator)}</b>${receipt.verifier ? ` · المراجع: <b>${esc(receipt.verifier)}</b>` : ''}</p>` : ''}` : ''}<div class="actions"><button id="next" class="primary">${icon('scan')} المسح التالي</button></div>`,
     'message-stage',
+    '',
+    kind === 'error' ? 'stop' : 'success',
   );
   document.querySelector('#next').onclick = ready;
 }
@@ -353,10 +402,14 @@ async function scan(raw) {
   try {
     current = await api('scan', { raw });
     showResult();
+    sound.cue('identified', current);
   } catch (e) {
     current = null;
     busy = false;
-    if (!operatorLost(e)) message('تعذّر التحقق', e.message);
+    if (!operatorLost(e)) {
+      message('تعذّر التحقق', e.message);
+      sound.cue('stopped', { message: e.message });
+    }
   } finally {
     busy = false;
     app.setAttribute('aria-busy', 'false');
@@ -408,17 +461,20 @@ async function check() {
       current.step = v.step;
       if (v.verifier) current.verifier = v.verifier;
       showResult();
+      sound.cue(v.step === 1 ? 'verify-needed' : 'verified');
     }
   } catch (e) {
     if (operatorLost(e)) return;
     // A wrong verifier keeps the screen so another person can try.
     if (['NETWORK', 'PIN', 'LOCKED', 'AUTH', 'VERIFIER'].includes(e.code)) {
       toast(e.message, true);
+      sound.cue('refused', { message: e.message });
       const pin = document.querySelector('#verifier-pin');
       if (pin) pin.value = '';
     } else {
       current = null;
       message('تعذّر التحقق', e.message);
+      sound.cue('stopped', { message: e.message });
     }
   } finally {
     setBusy(false);
@@ -429,6 +485,7 @@ async function take() {
   const select = document.querySelector('#department');
   if (!select?.value) {
     toast('اختر القسم المستلم قبل تأكيد الإخراج.', true);
+    sound.cue('refused', { message: 'اختر القسم المستلم.' });
     return select?.focus();
   }
   setBusy(true);
@@ -442,12 +499,16 @@ async function take() {
       'success',
       r,
     );
+    sound.cue('dispensed', r);
   } catch (e) {
     if (operatorLost(e)) return;
-    if (['NETWORK', 'DEPARTMENT'].includes(e.code)) toast(e.message, true);
-    else {
+    if (['NETWORK', 'DEPARTMENT'].includes(e.code)) {
+      toast(e.message, true);
+      sound.cue('refused', { message: e.message });
+    } else {
       current = null;
       message('لم يسجل الإخراج', e.message);
+      sound.cue('stopped', { message: e.message });
     }
   } finally {
     setBusy(false);

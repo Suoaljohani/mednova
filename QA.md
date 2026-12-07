@@ -18,3 +18,8 @@
 - Standalone preview: the same flow plus lockout after 5 wrong PINs, desktop and 390 px mobile, no page errors, no horizontal overflow.
 - NOT RUN: physical badge scanner, Neon/Vercel deployment of this release, live mode behind HTTPS.
 
+## V2.4 sound and station states (2026-12-07)
+- `npm test`: 7 sound tests (event-to-cue mapping, distinct tones, Arabic voice with English fallback, modes remembered, a new event drops speech not yet started, no audio APIs) plus all earlier tests pass.
+- Chromium, standalone preview at 1440 px and 390 px with speech and audio stubbed to record calls: sign-in greeting; normal scan speaks the medicine name after one note; LASA/high-alert scan plays the four-note caution and speaks the name, risk and double-check request; verify-needed, verified, missing department, dispensed and FEFO stop each produced exactly one tone and one phrase; the toggle cycles all → tones only (no speech) → silent (nothing) → all. Status strip and stage state matched each step (ok / attention / stop / success). No page errors, no horizontal overflow at 390 px; the mobile header no longer covers the hospital logo.
+- NOT RUN: real speakers and the voices installed on the station devices (the browser test records calls, it does not listen), physical scanner.
+
