@@ -1,0 +1,225 @@
+// HTTP-layer tests: routing, authorization, origin checks and headers.
+// Uses in-memory fakes for the stores, so no database is needed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { loadConfig } from '../src/config.mjs';
+import { createHandler } from '../src/handler.mjs';
+import { makeTokens } from '../src/auth.mjs';
+import { newState } from '../public/engine.mjs';
+
+const root = fileURLToPath(new URL('../public/', import.meta.url));
+const LIVE_ENV = {
+  MEDNOVA_MODE: 'live',
+  MEDNOVA_ORIGIN: 'https://mednova.example.internal',
+  MEDNOVA_SESSION_SECRET: 's'.repeat(32),
+  MEDNOVA_ADMIN_KEY: 'a'.repeat(24),
+  MEDNOVA_DEVICE_KEY: 'd'.repeat(24),
+};
+
+function fakeStore({ healthy = true } = {}) {
+  const state = newState(true);
+  return {
+    state,
+    health: async () => {
+      if (!healthy) throw Object.assign(new Error('down'), { code: 'ECONNREFUSED' });
+      return { ok: true, database: 'postgresql', schemaVersion: 1 };
+    },
+    transact: async fn => fn(state),
+  };
+}
+const fakeAssets = {
+  health: async () => true,
+  match: async () => null,
+  image: async () => null,
+  list: async () => ({ items: [] }),
+  lookup: async () => ({}),
+  save: async () => ({ ok: true }),
+  review: async () => ({ ok: true }),
+  preview: async () => ({}),
+};
+
+async function start(t, env = {}, opts = {}) {
+  const config = loadConfig(env);
+  const store = opts.store || fakeStore();
+  const server = createServer(createHandler({ config, store, assetStore: fakeAssets, root }));
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  t.after(() => new Promise(r => server.close(r)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (action, body = {}, headers = {}) =>
+    fetch(`${base}/api/${action}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+  return { base, post, store, config };
+}
+
+test('config: live mode demands strong distinct secrets, HTTPS origin and no Vercel', () => {
+  assert.equal(loadConfig({}).mode, 'demo');
+  assert.equal(loadConfig({}).scope, 'demo-local');
+  assert.equal(loadConfig(LIVE_ENV).scope, 'live-local');
+  assert.throws(() => loadConfig({ ...LIVE_ENV, MEDNOVA_ADMIN_KEY: 'short' }), /strong secrets/);
+  assert.throws(
+    () => loadConfig({ ...LIVE_ENV, MEDNOVA_DEVICE_KEY: LIVE_ENV.MEDNOVA_ADMIN_KEY }),
+    /strong secrets/,
+  );
+  assert.throws(
+    () => loadConfig({ ...LIVE_ENV, MEDNOVA_ORIGIN: 'http://insecure.example' }),
+    /HTTPS/,
+  );
+  assert.throws(() => loadConfig({ ...LIVE_ENV, VERCEL: '1' }), /Vercel/);
+  assert.equal(loadConfig({ MEDNOVA_ASSET_KEY: 'k'.repeat(31) }).assetConfigured, false);
+  assert.equal(loadConfig({ MEDNOVA_ASSET_KEY: 'k'.repeat(32) }).assetConfigured, true);
+});
+
+test('tokens: tampered, expired, wrong role or wrong location are rejected', () => {
+  let clock = 1000;
+  const t = makeTokens({ secret: 'x'.repeat(32), location: 'MAIN', now: () => clock });
+  const tok = t.issue('admin', 'id-1', 60);
+  assert.equal(t.verify(tok, 'admin').id, 'id-1');
+  assert.equal(t.verify(tok, 'kiosk'), null);
+  assert.equal(t.verify(tok.slice(0, -2) + 'xx', 'admin'), null);
+  assert.equal(t.verify('garbage', 'admin'), null);
+  const other = makeTokens({ secret: 'x'.repeat(32), location: 'ER', now: () => clock });
+  assert.equal(other.verify(tok, 'admin'), null);
+  clock += 61000;
+  assert.equal(t.verify(tok, 'admin'), null);
+});
+
+test('health reports status and returns 503 without leaking details when the DB fails', async t => {
+  const ok = await start(t);
+  const r = await fetch(ok.base + '/api/health');
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), {
+    ok: true,
+    database: 'postgresql',
+    schemaVersion: 1,
+    mode: 'demo',
+    assetLibrary: true,
+    assetWritesConfigured: false,
+  });
+  const down = await start(t, {}, { store: fakeStore({ healthy: false }) });
+  const d = await fetch(down.base + '/api/health');
+  assert.equal(d.status, 503);
+  assert.deepEqual(await d.json(), { ok: false, database: 'postgresql', mode: 'demo' });
+});
+
+test('security headers are set on every response', async t => {
+  const { base } = await start(t);
+  for (const path of ['/', '/api/health', '/missing.html']) {
+    const r = await fetch(base + path);
+    assert.equal(r.headers.get('x-frame-options'), 'DENY');
+    assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  }
+});
+
+test('API rejects wrong method, cross-site origin, bad content type and bad bodies', async t => {
+  const { base, post } = await start(t);
+  assert.equal((await fetch(base + '/api/scan')).status, 405);
+  assert.equal((await post('scan', {}, { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await post('scan', {}, { 'sec-fetch-site': 'cross-site' })).status, 403);
+  assert.equal((await post('scan', {}, { 'content-type': 'text/plain' })).status, 415);
+  const bad = await post('scan', '[1,2]');
+  assert.equal(bad.status, 409);
+  assert.equal((await bad.json()).code, 'INVALID');
+  const big = await post('scan', JSON.stringify({ raw: 'x'.repeat(30000) }));
+  assert.equal(big.status, 409);
+});
+
+test('demo mode: full scan and dispense through the API with a demo identity cookie', async t => {
+  const { post, store } = await start(t);
+  const r = await post('scan', { raw: 'DEMO-NS-A' });
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('set-cookie'), /^mn_demo=[0-9a-f-]{36}; .*HttpOnly; SameSite=Strict/);
+  const scan = await r.json();
+  assert.equal(scan.batch.quantity, 8);
+  const visitor = { cookie: r.headers.get('set-cookie').split(';')[0] };
+  // A session is bound to the visitor that scanned; another visitor cannot complete it.
+  const stranger = await post('take', { session: scan.session });
+  assert.equal(stranger.status, 409);
+  assert.equal((await stranger.json()).code, 'SESSION');
+  const take = await (await post('take', { session: scan.session }, visitor)).json();
+  assert.equal(take.remaining, 7);
+  const audit = store.state.audit.filter(a => a.event === 'DISPENSE');
+  assert.equal(audit.length, 1);
+  assert.match(audit[0].actor, /^demo-device-/);
+  const unknown = await post('scan', { raw: 'NOPE' });
+  assert.equal(unknown.status, 409);
+});
+
+test('live mode: every action needs a valid signed session for the right role', async t => {
+  const { post } = await start(t, LIVE_ENV);
+  const origin = { origin: LIVE_ENV.MEDNOVA_ORIGIN };
+  assert.equal((await post('scan', { raw: 'DEMO-NS-A' })).status, 403, 'missing origin');
+  const anon = await post('scan', { raw: 'DEMO-NS-A' }, origin);
+  assert.equal(anon.status, 403);
+  assert.equal((await anon.json()).code, 'AUTH');
+
+  assert.equal((await post('enroll', { secret: 'wrong' }, origin)).status, 403);
+  const enroll = await post('enroll', { secret: LIVE_ENV.MEDNOVA_DEVICE_KEY }, origin);
+  assert.equal(enroll.status, 200);
+  const deviceCookie = enroll.headers.get('set-cookie');
+  assert.match(deviceCookie, /^mn_device=.+; HttpOnly; SameSite=Strict; Secure; Max-Age=15552000$/);
+  const device = { ...origin, cookie: deviceCookie.split(';')[0] };
+
+  assert.equal((await post('scan', { raw: 'DEMO-NS-A' }, device)).status, 200);
+  assert.equal((await post('list', {}, device)).status, 403, 'device cannot use admin actions');
+
+  const login = await post('admin-login', { secret: LIVE_ENV.MEDNOVA_ADMIN_KEY }, origin);
+  const admin = { ...origin, cookie: login.headers.get('set-cookie').split(';')[0] };
+  assert.equal((await post('list', {}, admin)).status, 200);
+  assert.equal((await post('scan', { raw: 'DEMO-NS-A' }, admin)).status, 403, 'admin is no device');
+
+  const status = await (await post('status', { admin: true }, admin)).json();
+  assert.deepEqual(status, {
+    mode: 'live',
+    authorized: true,
+    location: 'MAIN',
+    database: 'postgresql',
+  });
+  const out = await post('logout', {}, admin);
+  assert.match(out.headers.get('set-cookie'), /^mn_admin=; .*Max-Age=0$/);
+});
+
+test('live mode: repeated wrong secrets are rate limited', async t => {
+  const { post } = await start(t, LIVE_ENV);
+  const origin = { origin: LIVE_ENV.MEDNOVA_ORIGIN };
+  const messages = [];
+  for (let i = 0; i < 9; i++)
+    messages.push((await (await post('admin-login', { secret: 'nope' }, origin)).json()).error);
+  assert.equal(messages[7], 'رمز غير صحيح.');
+  assert.equal(messages[8], 'محاولات كثيرة؛ حاول لاحقاً.');
+});
+
+test('asset writes need the separate asset key; images need a session in live mode', async t => {
+  const demo = await start(t);
+  const save = await demo.post('asset-save', {});
+  assert.equal(save.status, 403);
+  assert.equal((await demo.post('asset-list', {})).status, 200);
+  assert.equal((await demo.post('asset-save', { key: 'wrong' })).status, 403);
+
+  const live = await start(t, LIVE_ENV);
+  const img = await fetch(`${live.base}/api/asset-image/${'0'.repeat(14)}/${'a'.repeat(64)}`);
+  assert.equal(img.status, 403);
+  const demoImg = await fetch(`${demo.base}/api/asset-image/${'0'.repeat(14)}/${'a'.repeat(64)}`);
+  assert.equal(demoImg.status, 404);
+});
+
+test('static files: index, known types only, no path traversal', async t => {
+  const { base } = await start(t);
+  const index = await fetch(base + '/');
+  assert.equal(index.status, 200);
+  assert.match(index.headers.get('content-type'), /text\/html/);
+  assert.equal(
+    (await fetch(base + '/app.mjs')).headers.get('content-type'),
+    'text/javascript; charset=utf-8',
+  );
+  assert.equal((await fetch(base + '/missing.css')).status, 404);
+  assert.equal((await fetch(base + '/%2e%2e/package.json')).status, 404);
+  assert.equal((await fetch(base + '/%2e%2e/server.mjs')).status, 404);
+  assert.equal((await fetch(base + '/', { method: 'DELETE' })).status, 405);
+});

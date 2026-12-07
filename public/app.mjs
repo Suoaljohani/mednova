@@ -12,6 +12,15 @@ const view = new URLSearchParams(location.search).get('view'),
   assetsMode = view === 'assets' && adminMode;
 // The standalone preview inlines images; the served app uses the relative path as is.
 const assetSrc = path => globalThis.MEDNOVA_PREVIEW_ASSETS?.[path] ?? path;
+// Hide reference images that fail to load. Inline onerror= handlers are blocked by the CSP.
+document.addEventListener(
+  'error',
+  e => {
+    if (e.target instanceof HTMLImageElement && 'hideOnError' in e.target.dataset)
+      e.target.hidden = true;
+  },
+  true,
+);
 const icon = n => `<svg aria-hidden="true"><use href="#ico-${n}"/></svg>`;
 const esc = s =>
   String(s ?? '').replace(
@@ -165,7 +174,7 @@ function showResult() {
       ? `<button class="primary red" id="check">${icon('check')} تأكيد التحقق ${step + 1}</button>`
       : `<button class="primary" id="take">${icon('box')} تأكيد إخراج عبوة واحدة</button>`;
   render(
-    `<div class="result-top"><span class="eyebrow">MEDICATION IDENTIFIED</span>${tags}</div><div class="product cinematic-product"><div><h1>${esc(b.nameAr)}</h1><div class="english" dir="ltr">${esc(b.name)}</div><div class="strength" dir="ltr">${esc(b.strength)} · ${esc(b.form)}</div></div>${productImage ? `<img src="${esc(assetSrc(productImage))}" alt="صورة مرجعية للمنتج، وليست دليلاً للتحقق" onerror="this.hidden=true">` : `<div class="image-placeholder">${icon('box')}</div>`}</div><div class="metadata"><div class="datum"><small>رقم التشغيلة</small><b dir="ltr">${esc(b.lot)}</b></div><div class="datum"><small>تاريخ الانتهاء</small><b dir="ltr">${fmt(b.expiry)}</b></div><div class="datum"><small>المخزون المتاح</small><b>${esc(b.quantity)} عبوة</b></div></div>${alert}<div class="actions">${primary}<button class="secondary" id="cancel">إلغاء</button></div><p class="fine">${esc(b.shelf)} · تأكيد الإخراج يخصم عبوة واحدة فقط. الصورة مرجعية؛ اعتمد على ملصق العبوة والطلب.</p>`,
+    `<div class="result-top"><span class="eyebrow">MEDICATION IDENTIFIED</span>${tags}</div><div class="product cinematic-product"><div><h1>${esc(b.nameAr)}</h1><div class="english" dir="ltr">${esc(b.name)}</div><div class="strength" dir="ltr">${esc(b.strength)} · ${esc(b.form)}</div></div>${productImage ? `<img src="${esc(assetSrc(productImage))}" alt="صورة مرجعية للمنتج، وليست دليلاً للتحقق" data-hide-on-error>` : `<div class="image-placeholder">${icon('box')}</div>`}</div><div class="metadata"><div class="datum"><small>رقم التشغيلة</small><b dir="ltr">${esc(b.lot)}</b></div><div class="datum"><small>تاريخ الانتهاء</small><b dir="ltr">${fmt(b.expiry)}</b></div><div class="datum"><small>المخزون المتاح</small><b>${esc(b.quantity)} عبوة</b></div></div>${alert}<div class="actions">${primary}<button class="secondary" id="cancel">إلغاء</button></div><p class="fine">${esc(b.shelf)} · تأكيد الإخراج يخصم عبوة واحدة فقط. الصورة مرجعية؛ اعتمد على ملصق العبوة والطلب.</p>`,
   );
   const photo = app.querySelector('.cinematic-product img');
   if (photo)

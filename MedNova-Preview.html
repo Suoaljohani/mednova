@@ -4761,6 +4761,14 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
   var analyticsMode = view2 === "analytics" && adminMode;
   var assetsMode = view2 === "assets" && adminMode;
   var assetSrc = (path) => globalThis.MEDNOVA_PREVIEW_ASSETS?.[path] ?? path;
+  document.addEventListener(
+    "error",
+    (e) => {
+      if (e.target instanceof HTMLImageElement && "hideOnError" in e.target.dataset)
+        e.target.hidden = true;
+    },
+    true
+  );
   var icon = (n) => `<svg aria-hidden="true"><use href="#ico-${n}"/></svg>`;
   var esc = (s) => String(s ?? "").replace(
     /[&<>"']/g,
@@ -4893,7 +4901,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     }
     let primary = e ? `<button class="primary" id="next">${icon("scan")} \u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0645\u0633\u062D</button>` : red && step < 2 ? `<button class="primary red" id="check">${icon("check")} \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062A\u062D\u0642\u0642 ${step + 1}</button>` : `<button class="primary" id="take">${icon("box")} \u062A\u0623\u0643\u064A\u062F \u0625\u062E\u0631\u0627\u062C \u0639\u0628\u0648\u0629 \u0648\u0627\u062D\u062F\u0629</button>`;
     render(
-      `<div class="result-top"><span class="eyebrow">MEDICATION IDENTIFIED</span>${tags}</div><div class="product cinematic-product"><div><h1>${esc(b.nameAr)}</h1><div class="english" dir="ltr">${esc(b.name)}</div><div class="strength" dir="ltr">${esc(b.strength)} \xB7 ${esc(b.form)}</div></div>${productImage ? `<img src="${esc(assetSrc(productImage))}" alt="\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629 \u0644\u0644\u0645\u0646\u062A\u062C\u060C \u0648\u0644\u064A\u0633\u062A \u062F\u0644\u064A\u0644\u0627\u064B \u0644\u0644\u062A\u062D\u0642\u0642" onerror="this.hidden=true">` : `<div class="image-placeholder">${icon("box")}</div>`}</div><div class="metadata"><div class="datum"><small>\u0631\u0642\u0645 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</small><b dir="ltr">${esc(b.lot)}</b></div><div class="datum"><small>\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0646\u062A\u0647\u0627\u0621</small><b dir="ltr">${fmt(b.expiry)}</b></div><div class="datum"><small>\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0627\u0644\u0645\u062A\u0627\u062D</small><b>${esc(b.quantity)} \u0639\u0628\u0648\u0629</b></div></div>${alert}<div class="actions">${primary}<button class="secondary" id="cancel">\u0625\u0644\u063A\u0627\u0621</button></div><p class="fine">${esc(b.shelf)} \xB7 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0625\u062E\u0631\u0627\u062C \u064A\u062E\u0635\u0645 \u0639\u0628\u0648\u0629 \u0648\u0627\u062D\u062F\u0629 \u0641\u0642\u0637. \u0627\u0644\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629\u061B \u0627\u0639\u062A\u0645\u062F \u0639\u0644\u0649 \u0645\u0644\u0635\u0642 \u0627\u0644\u0639\u0628\u0648\u0629 \u0648\u0627\u0644\u0637\u0644\u0628.</p>`
+      `<div class="result-top"><span class="eyebrow">MEDICATION IDENTIFIED</span>${tags}</div><div class="product cinematic-product"><div><h1>${esc(b.nameAr)}</h1><div class="english" dir="ltr">${esc(b.name)}</div><div class="strength" dir="ltr">${esc(b.strength)} \xB7 ${esc(b.form)}</div></div>${productImage ? `<img src="${esc(assetSrc(productImage))}" alt="\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629 \u0644\u0644\u0645\u0646\u062A\u062C\u060C \u0648\u0644\u064A\u0633\u062A \u062F\u0644\u064A\u0644\u0627\u064B \u0644\u0644\u062A\u062D\u0642\u0642" data-hide-on-error>` : `<div class="image-placeholder">${icon("box")}</div>`}</div><div class="metadata"><div class="datum"><small>\u0631\u0642\u0645 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</small><b dir="ltr">${esc(b.lot)}</b></div><div class="datum"><small>\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0646\u062A\u0647\u0627\u0621</small><b dir="ltr">${fmt(b.expiry)}</b></div><div class="datum"><small>\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0627\u0644\u0645\u062A\u0627\u062D</small><b>${esc(b.quantity)} \u0639\u0628\u0648\u0629</b></div></div>${alert}<div class="actions">${primary}<button class="secondary" id="cancel">\u0625\u0644\u063A\u0627\u0621</button></div><p class="fine">${esc(b.shelf)} \xB7 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0625\u062E\u0631\u0627\u062C \u064A\u062E\u0635\u0645 \u0639\u0628\u0648\u0629 \u0648\u0627\u062D\u062F\u0629 \u0641\u0642\u0637. \u0627\u0644\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629\u061B \u0627\u0639\u062A\u0645\u062F \u0639\u0644\u0649 \u0645\u0644\u0635\u0642 \u0627\u0644\u0639\u0628\u0648\u0629 \u0648\u0627\u0644\u0637\u0644\u0628.</p>`
     );
     const photo = app.querySelector(".cinematic-product img");
     if (photo)
