@@ -32,6 +32,14 @@ export const toneSeconds = name => TONES[name].reduce((t, [, s]) => t + s, 0);
 export const SOUND_MODES = ['all', 'tones', 'off'];
 export const SOUND_LABELS = { all: 'صوت وكلام', tones: 'نغمات فقط', off: 'صامت' };
 
+/** "3 عبوات", "11 عبوة": Arabic plural for a pack count. */
+export function packs(n) {
+  if (n === 0) return 'لا توجد عبوات';
+  if (n === 1) return 'عبوة واحدة';
+  if (n === 2) return 'عبوتان';
+  return `${n} ${n >= 3 && n <= 10 ? 'عبوات' : 'عبوة'}`;
+}
+
 function riskWords(b, lang) {
   const words =
     lang === 'ar'
@@ -66,12 +74,16 @@ export function cueFor(event, data = {}) {
       };
     case 'verified':
       return { tone: 'ok', ar: 'اكتمل التحقق المستقل.', en: 'Independent check complete.' };
-    case 'dispensed':
+    case 'dispensed': {
+      const low = data.low;
       return {
         tone: 'success',
-        ar: data.department ? `تم تسجيل الإخراج إلى ${data.department}.` : 'تم تسجيل الإخراج.',
-        en: 'Dispense recorded.',
+        ar:
+          (data.department ? `تم تسجيل الإخراج إلى ${data.department}.` : 'تم تسجيل الإخراج.') +
+          (low ? ` تنبيه: الرصيد منخفض، المتبقي ${packs(low.available)}.` : ''),
+        en: 'Dispense recorded.' + (low ? ` Low stock: ${low.available} left.` : ''),
       };
+    }
     case 'stopped':
       return {
         tone: 'stop',

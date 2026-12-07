@@ -4205,6 +4205,300 @@ body.kiosk-mode footer .version {
   }
 }
 </style>
+    <style>
+/* 2.5 — inventory operations: reports, stocktake, recalls, reorder levels. */
+.ops-wrap {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  /* Wide tables scroll inside their box instead of stretching the page. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.ops-wrap .stage-inner {
+  padding: clamp(18px, 3vw, 36px);
+}
+.ops-wrap h3 {
+  margin: 22px 0 10px;
+  font-size: 16px;
+}
+
+/* Low-stock line, here and on the inventory page */
+.ops-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-radius: 16px;
+  background: #fff1d6;
+  border: 1px solid #efc777;
+  color: #7a3d00;
+  font-weight: 700;
+  font-size: 14px;
+}
+.admin > .ops-alert {
+  margin-bottom: 16px;
+}
+.ops-alert svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  flex: none;
+}
+.ops-alert a,
+.ops-alert button {
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* Tabs */
+.ops-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px;
+  background: #ffffffb0;
+  border: 1px solid #fff;
+  border-radius: 18px;
+  box-shadow: 0 10px 34px -26px #123c5a55;
+}
+.ops-tabs button {
+  flex: 1 1 140px;
+  min-height: 46px;
+  border-radius: 13px;
+  border: 0;
+  background: transparent;
+  color: #36556b;
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}
+.ops-tabs button[aria-selected='true'] {
+  background: #0e6875;
+  color: #fff;
+}
+.ops-tabs button:focus-visible {
+  outline: 3px solid #2b829c;
+  outline-offset: 2px;
+}
+
+/* Report period */
+.ops-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.ops-period .field {
+  flex: 0 1 190px;
+}
+.ops-period .primary {
+  flex: none;
+}
+.ops-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+.ops-quick .secondary {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.report-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+.report-head h2 {
+  margin: 0;
+}
+.ops-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 18px 0 6px;
+}
+.ops-stat {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #f3f8fb;
+  border: 1px solid #e2ebf2;
+  display: grid;
+  gap: 2px;
+}
+.ops-stat span {
+  font-size: 12px;
+  color: #536a7d;
+}
+.ops-stat b {
+  font-size: 28px;
+  line-height: 1.2;
+  color: #102a42;
+}
+.ops-stat.warn {
+  background: #fff6e6;
+  border-color: #f0d49b;
+}
+.ops-stat.warn b {
+  color: #7a3d00;
+}
+.ops-stat.stop {
+  background: #fff0f2;
+  border-color: #e9b3bd;
+}
+.ops-stat.stop b {
+  color: #a51f38;
+}
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 0 22px;
+}
+.is-stop {
+  color: #a51f38;
+}
+.is-ok {
+  color: #0f6d5e;
+}
+b.is-stop svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+/* Stocktake and reorder inputs */
+/* The search box takes Arabic names too: no barcode letter-spacing. */
+#count-raw,
+#count-raw::placeholder {
+  letter-spacing: normal;
+  font-family: inherit;
+}
+.count-input {
+  width: 96px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid #cfdde8;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 16px;
+  text-align: center;
+  direction: ltr;
+}
+.count-input:focus {
+  outline: 3px solid #2b829c55;
+  border-color: #2b829c;
+}
+.count-table .variance {
+  font-weight: 700;
+  min-width: 64px;
+}
+tr.recount td,
+tr.is-low td {
+  background: #fff6e6;
+}
+
+/* Recall */
+.primary.danger {
+  background: linear-gradient(135deg, #b02842, #8f1a31);
+}
+.recall-card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  border-radius: 16px;
+  background: #fff0f2;
+  border: 1px solid #e9b3bd;
+  border-inline-start: 6px solid #a51f38;
+}
+.recall-card p {
+  margin: 4px 0;
+}
+.lift-form input {
+  min-height: 42px;
+  border-radius: 10px;
+  border: 1px solid #e3c2c9;
+  padding: 4px 12px;
+  font: inherit;
+  min-width: 220px;
+}
+
+/* Kiosk: low stock after a dispense */
+.low-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 560px;
+  margin: 10px auto 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #fff1d6;
+  border: 1px solid #efc777;
+  color: #7a3d00;
+  font-weight: 700;
+}
+.low-note svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+@media (max-width: 640px) {
+  .ops-quick {
+    margin-inline-start: 0;
+  }
+  .ops-stat b {
+    font-size: 23px;
+  }
+  .lift-form input {
+    min-width: 0;
+    flex: 1;
+  }
+}
+
+@media print {
+  .top,
+  .banner,
+  footer,
+  .ops-tabs,
+  .ops-alert,
+  .analytics-header .admin-actions,
+  #report-form,
+  .report-head .admin-actions,
+  .ops-wrap > .stage:first-of-type {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .stage {
+    box-shadow: none !important;
+    border: 0 !important;
+  }
+}
+</style>
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" style="display: none" aria-hidden="true">
@@ -4313,7 +4607,7 @@ body.kiosk-mode footer .version {
     <footer>
       <span dir="ltr">MEDNOVA <b> / </b> MEDICATION SAFETY</span
       ><span id="footer-status">نظام مساند للتحقق • لا يغني عن إجراءات السلامة المعتمدة</span
-      ><span dir="ltr" class="version">MEDNOVA / 02.4</span>
+      ><span dir="ltr" class="version">MEDNOVA / 02.5</span>
     </footer>
     <script>
 window.MEDNOVA_STATIC_DEMO = true;
@@ -4429,7 +4723,15 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     if (candidates.length !== 1) fail("AMBIGUOUS", "\u062A\u0639\u0630\u0631 \u0645\u0637\u0627\u0628\u0642\u0629 \u062A\u0634\u063A\u064A\u0644\u0629 \u0648\u0627\u062D\u062F\u0629 \u0628\u062F\u0642\u0629. \u0631\u0627\u062C\u0639 \u0627\u0644\u0635\u064A\u062F\u0644\u064A\u0629.");
     const b = candidates[0];
     if (!b.approved) fail("UNAPPROVED", "\u0647\u0630\u0627 \u0627\u0644\u0635\u0646\u0641 \u0644\u0645 \u064A\u0639\u062A\u0645\u062F \u0628\u0639\u062F \u0645\u0646 \u0627\u0644\u0635\u064A\u062F\u0644\u064A\u0629.");
-    if (b.status !== "active") fail("BLOCKED", "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u062D\u062C\u0648\u0632\u0629 \u0623\u0648 \u0645\u0633\u062D\u0648\u0628\u0629\u061B \u0644\u0627 \u062A\u0633\u062A\u062E\u062F\u0645\u0647\u0627.");
+    if (b.status === "recalled") {
+      const e = new SafetyError(
+        "RECALLED",
+        "\u0647\u0630\u0647 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u0633\u062D\u0648\u0628\u0629 (Recall). \u0644\u0627 \u062A\u0633\u062A\u062E\u062F\u0645\u0647\u0627 \u0648\u0623\u0639\u062F\u0647\u0627 \u0625\u0644\u0649 \u0627\u0644\u0635\u064A\u062F\u0644\u064A\u0629." + (b.recall?.reason ? " \u0627\u0644\u0633\u0628\u0628: " + b.recall.reason : "")
+      );
+      e.batch = b;
+      throw e;
+    }
+    if (b.status !== "active") fail("BLOCKED", "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u062D\u062C\u0648\u0632\u0629\u061B \u0644\u0627 \u062A\u0633\u062A\u062E\u062F\u0645\u0647\u0627 \u0648\u0631\u0627\u062C\u0639 \u0627\u0644\u0635\u064A\u062F\u0644\u064A\u0629.");
     if (b.expiry < date) fail("EXPIRED", "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u0646\u062A\u0647\u064A\u0629 \u0627\u0644\u0635\u0644\u0627\u062D\u064A\u0629\u061B \u0644\u0627 \u062A\u0633\u062A\u062E\u062F\u0645\u0647\u0627.");
     if (b.quantity <= 0) fail("EMPTY", "\u0644\u0627 \u064A\u0648\u062C\u062F \u0631\u0635\u064A\u062F \u0645\u062A\u0627\u062D \u0644\u0647\u0630\u0647 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629.");
     const earlier = stock.filter(
@@ -4535,7 +4837,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     ];
     let out = [];
     for (let [id, name, nameAr, strength, form, img, lasa, highAlert] of items) {
-      let add = (suffix, days, quantity) => out.push({
+      let add = (suffix, days2, quantity) => out.push({
         id: id + "-" + suffix,
         productId: id,
         name,
@@ -4545,7 +4847,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         gtin: null,
         lot: "DEMO-" + suffix,
         code: "DEMO-" + id + "-" + suffix,
-        expiry: future(days),
+        expiry: future(days2),
         quantity,
         location: "MAIN",
         shelf: "\u0631\u0641 \u0627\u0644\u0645\u062D\u0627\u0644\u064A\u0644 \xB7 " + (id === "PARA" ? "B2" : "A1"),
@@ -4742,12 +5044,302 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     return { department: d };
   }
 
+  // public/inventory.mjs
+  var riyadhDay = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Riyadh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  });
+  var dayOf = (at) => {
+    const t = new Date(at);
+    return Number.isNaN(+t) ? "" : riyadhDay.format(t);
+  };
+  var days = (from, to) => (Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / 864e5;
+  var MAX_REPORT_DAYS = 366;
+  var MAX_COUNT_ITEMS = 500;
+  var productOf = (s, productId) => s.stock.find((b) => b.productId === productId);
+  var text = (v, max) => {
+    const t = clean(v);
+    return t.length > max ? null : t;
+  };
+  var availableQty = (s, productId, location2, date = today()) => s.stock.filter(
+    (b) => b.productId === productId && b.location === location2 && b.approved && active(b, date)
+  ).reduce((n, b) => n + b.quantity, 0);
+  function lowStock(s, date = today()) {
+    return (s.par || []).filter((x) => x.min > 0).map((x) => {
+      const b = productOf(s, x.productId);
+      return {
+        productId: x.productId,
+        location: x.location,
+        name: b?.name || x.productId,
+        nameAr: b?.nameAr || x.productId,
+        strength: b?.strength || "",
+        min: x.min,
+        available: availableQty(s, x.productId, x.location, date)
+      };
+    }).filter((x) => x.available <= x.min).sort((a, b) => a.available / a.min - b.available / b.min || a.nameAr.localeCompare(b.nameAr));
+  }
+  function stockNote(s, productId, location2, date = today()) {
+    const x = lowStock(s, date).find((l) => l.productId === productId && l.location === location2);
+    return x ? { available: x.available, min: x.min } : null;
+  }
+  function savePar(s, p, actor, log2) {
+    const productId = clean(p.productId);
+    if (!productOf(s, productId)) fail("UNKNOWN", "\u0627\u0644\u0635\u0646\u0641 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0627\u0644\u0645\u062E\u0632\u0648\u0646.");
+    const location2 = clean(p.location) || actor.location;
+    const min = Number(p.min);
+    if (!Number.isSafeInteger(min) || min < 0 || min > 1e5)
+      fail("INVALID", "\u062D\u062F \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0637\u0644\u0628 \u0631\u0642\u0645 \u0635\u062D\u064A\u062D \u0645\u0646 0 \u0625\u0644\u0649 100000.");
+    s.par ||= [];
+    const old = s.par.find((x2) => x2.productId === productId && x2.location === location2) || null;
+    if (old) s.par.splice(s.par.indexOf(old), 1);
+    const x = min > 0 ? { productId, location: location2, min } : null;
+    if (x) s.par.push(x);
+    log2("PAR_SET", {
+      actor: actor.id,
+      productId,
+      location: location2,
+      before: old?.min ?? null,
+      after: min || null
+    });
+    return { par: x, low: stockNote(s, productId, location2) };
+  }
+  function recall(s, p, actor, log2) {
+    const productId = clean(p.productId), lot = clean(p.lot);
+    const reason = text(p.reason, 200), reference = text(p.reference, 80);
+    if (!reason || reason.length < 3) fail("INVALID", "\u0627\u0643\u062A\u0628 \u0633\u0628\u0628 \u0627\u0644\u0633\u062D\u0628.");
+    if (reference === null) fail("INVALID", "\u0627\u0644\u0645\u0631\u062C\u0639 \u0637\u0648\u064A\u0644 \u062C\u062F\u0627\u064B.");
+    const matches = s.stock.filter((b) => b.productId === productId && b.lot === lot);
+    if (!matches.length) fail("UNKNOWN", "\u0644\u0627 \u062A\u0648\u062C\u062F \u062A\u0634\u063A\u064A\u0644\u0629 \u0628\u0647\u0630\u0627 \u0627\u0644\u0635\u0646\u0641 \u0648\u0631\u0642\u0645 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629.");
+    const open = matches.filter((b) => b.status !== "recalled");
+    if (!open.length) fail("INVALID", "\u0647\u0630\u0647 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u0633\u062D\u0648\u0628\u0629 \u0645\u0633\u0628\u0642\u0627\u064B.");
+    const at = (/* @__PURE__ */ new Date()).toISOString();
+    for (const b of open) {
+      b.recall = { reason, reference, at, actor: actor.id, previousStatus: b.status };
+      b.status = "recalled";
+    }
+    const quantity = open.reduce((n, b) => n + b.quantity, 0);
+    log2("RECALL", {
+      actor: actor.id,
+      productId,
+      name: open[0].nameAr,
+      lot,
+      reason,
+      reference,
+      batchIds: open.map((b) => b.id),
+      quantity
+    });
+    return { recalled: open.length, quantity };
+  }
+  function liftRecall(s, p, actor, log2) {
+    const productId = clean(p.productId), lot = clean(p.lot);
+    const reason = text(p.reason, 200);
+    if (!reason || reason.length < 3) fail("INVALID", "\u0627\u0643\u062A\u0628 \u0633\u0628\u0628 \u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u0633\u062D\u0628.");
+    const matches = s.stock.filter(
+      (b) => b.productId === productId && b.lot === lot && b.status === "recalled"
+    );
+    if (!matches.length) fail("UNKNOWN", "\u0644\u0627 \u062A\u0648\u062C\u062F \u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u0633\u062D\u0648\u0628\u0629 \u0628\u0647\u0630\u0627 \u0627\u0644\u0635\u0646\u0641 \u0648\u0631\u0642\u0645 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629.");
+    const at = (/* @__PURE__ */ new Date()).toISOString();
+    for (const b of matches) {
+      b.recallLifted = { ...b.recall, liftedAt: at, liftedBy: actor.id, liftReason: reason };
+      delete b.recall;
+      b.status = "held";
+    }
+    log2("RECALL_LIFT", {
+      actor: actor.id,
+      productId,
+      name: matches[0].nameAr,
+      lot,
+      reason,
+      batchIds: matches.map((b) => b.id)
+    });
+    return { lifted: matches.length };
+  }
+  function stocktake(s, p, actor, log2) {
+    const items = Array.isArray(p.items) ? p.items : [];
+    if (!items.length || items.length > MAX_COUNT_ITEMS)
+      fail("INVALID", `\u0623\u062F\u062E\u0644 \u0645\u0646 1 \u0625\u0644\u0649 ${MAX_COUNT_ITEMS} \u0633\u0637\u0631 \u062C\u0631\u062F.`);
+    const countedBy = text(p.countedBy, 80);
+    if (!countedBy || countedBy.length < 2) fail("INVALID", "\u0627\u0643\u062A\u0628 \u0627\u0633\u0645 \u0645\u0646 \u0642\u0627\u0645 \u0628\u0627\u0644\u0639\u062F.");
+    const reason = text(p.reason, 200);
+    if (reason === null) fail("INVALID", "\u0633\u0628\u0628 \u0627\u0644\u0641\u0631\u0648\u0642\u0627\u062A \u0637\u0648\u064A\u0644 \u062C\u062F\u0627\u064B.");
+    const seen = /* @__PURE__ */ new Set();
+    const lines = items.map((i) => {
+      const b = s.stock.find((x) => x.id === clean(i.batchId) && x.location === actor.location);
+      if (!b) fail("UNKNOWN", "\u062A\u0634\u063A\u064A\u0644\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629 \u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u0645\u0648\u0642\u0639.");
+      if (seen.has(b.id)) fail("INVALID", "\u062A\u0643\u0631\u0631\u062A \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0646\u0641\u0633\u0647\u0627 \u0641\u064A \u0627\u0644\u062C\u0631\u062F.");
+      seen.add(b.id);
+      const counted = Number(i.counted), expected = Number(i.expected);
+      if (!Number.isSafeInteger(counted) || counted < 0 || counted > 1e6)
+        fail("INVALID", `\u0627\u0644\u0639\u062F\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D \u0644\u0644\u062A\u0634\u063A\u064A\u0644\u0629 ${b.lot}.`);
+      if (expected !== b.quantity)
+        fail(
+          "CHANGED",
+          `\u062A\u063A\u064A\u0631 \u0631\u0635\u064A\u062F ${b.nameAr} (${b.lot}) \u0623\u062B\u0646\u0627\u0621 \u0627\u0644\u062C\u0631\u062F \u0645\u0646 ${i.expected} \u0625\u0644\u0649 ${b.quantity}. \u0623\u0639\u062F \u0639\u062F \u0647\u0630\u0647 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629.`
+        );
+      return { b, counted, variance: counted - b.quantity };
+    });
+    const changed = lines.filter((l) => l.variance !== 0);
+    if (changed.length && (!reason || reason.length < 3))
+      fail("INVALID", "\u062A\u0648\u062C\u062F \u0641\u0631\u0648\u0642\u0627\u062A\u061B \u0627\u0643\u062A\u0628 \u0633\u0628\u0628\u0647\u0627 \u0642\u0628\u0644 \u0627\u0644\u062D\u0641\u0638.");
+    const countId = newId();
+    for (const { b, counted, variance } of changed) {
+      log2("STOCK_COUNT", {
+        actor: actor.id,
+        countId,
+        batchId: b.id,
+        productId: b.productId,
+        name: b.nameAr,
+        lot: b.lot,
+        expected: b.quantity,
+        counted,
+        variance,
+        remaining: counted,
+        reason,
+        countedBy
+      });
+      b.quantity = counted;
+    }
+    const net = changed.reduce((n, l) => n + l.variance, 0);
+    log2("STOCKTAKE", {
+      actor: actor.id,
+      countId,
+      lines: lines.length,
+      adjusted: changed.length,
+      net,
+      reason: reason || null,
+      countedBy
+    });
+    return {
+      countId,
+      lines: lines.length,
+      adjusted: changed.length,
+      net,
+      variances: changed.map(({ b, counted, variance }) => ({
+        batchId: b.id,
+        name: b.nameAr,
+        lot: b.lot,
+        counted,
+        variance
+      }))
+    };
+  }
+  function reportPeriod(p) {
+    const from = clean(p.from), to = clean(p.to);
+    if (!validDate(from) || !validDate(to) || from > to) fail("INVALID", "\u0627\u062E\u062A\u0631 \u0641\u062A\u0631\u0629 \u0635\u062D\u064A\u062D\u0629 \u0644\u0644\u062A\u0642\u0631\u064A\u0631.");
+    if (days(from, to) >= MAX_REPORT_DAYS) fail("INVALID", "\u0623\u0642\u0635\u0649 \u0641\u062A\u0631\u0629 \u0644\u0644\u062A\u0642\u0631\u064A\u0631 \u0633\u0646\u0629 \u0648\u0627\u062D\u062F\u0629.");
+    return { from, to };
+  }
+  var tally = (rows, keyOf) => {
+    const m = /* @__PURE__ */ new Map();
+    for (const r of rows) {
+      const k = keyOf(r) || "\u2014";
+      m.set(k, (m.get(k) || 0) + 1);
+    }
+    return [...m].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+  };
+  function buildReport(s, p, date = today()) {
+    const { from, to } = reportPeriod(p);
+    const events = s.audit.filter((a) => {
+      const d = dayOf(a.at);
+      return d >= from && d <= to;
+    });
+    const of = (name) => events.filter((a) => a.event === name);
+    const nameOf = (a) => a.name || s.stock.find((b) => b.id === a.batchId)?.nameAr || a.lot || "\u2014";
+    const dispenses = of("DISPENSE");
+    const staff = /* @__PURE__ */ new Map();
+    for (const a of dispenses) {
+      const op = a.staffName || "\u2014";
+      staff.set(op, staff.get(op) || { name: op, dispensed: 0, verified: 0 });
+      staff.get(op).dispensed++;
+      if (a.verifierName) {
+        staff.set(
+          a.verifierName,
+          staff.get(a.verifierName) || {
+            name: a.verifierName,
+            dispensed: 0,
+            verified: 0
+          }
+        );
+        staff.get(a.verifierName).verified++;
+      }
+    }
+    const horizon = /* @__PURE__ */ new Date(date + "T12:00:00Z");
+    horizon.setUTCDate(horizon.getUTCDate() + 90);
+    const soon = horizon.toISOString().slice(0, 10);
+    return {
+      from,
+      to,
+      generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      truncated: !!s.auditTruncated,
+      dispensed: dispenses.length,
+      received: of("RECEIVE").reduce((n, a) => n + (Number(a.quantity) || 0), 0),
+      byDepartment: tally(dispenses, (a) => a.departmentName),
+      byProduct: tally(dispenses, nameOf),
+      byStaff: [...staff.values()].sort(
+        (a, b) => b.dispensed + b.verified - a.dispensed - a.verified
+      ),
+      dispenseRows: dispenses.slice(-5e3).map((a) => ({
+        at: a.at,
+        name: nameOf(a),
+        lot: a.lot,
+        department: a.departmentName || "",
+        operator: a.staffName || "",
+        verifier: a.verifierName || "",
+        receipt: a.receipt
+      })),
+      counts: of("STOCKTAKE").length,
+      adjustments: of("STOCK_COUNT").map((a) => ({
+        at: a.at,
+        name: a.name,
+        lot: a.lot,
+        expected: a.expected,
+        counted: a.counted,
+        variance: a.variance,
+        reason: a.reason,
+        countedBy: a.countedBy
+      })),
+      recalls: [...of("RECALL"), ...of("RECALL_LIFT")].sort((a, b) => a.at.localeCompare(b.at)).map((a) => ({
+        at: a.at,
+        lifted: a.event === "RECALL_LIFT",
+        name: a.name,
+        lot: a.lot,
+        reason: a.reason,
+        reference: a.reference || "",
+        quantity: a.quantity ?? null
+      })),
+      recallBlocks: of("RECALL_BLOCK").map((a) => ({
+        at: a.at,
+        name: nameOf(a),
+        lot: a.lot,
+        staff: a.staffName || ""
+      })),
+      fefoBlocks: of("FEFO_BLOCK").length,
+      lowStock: lowStock(s, date),
+      expiring: s.stock.filter((b) => b.quantity > 0 && b.status !== "recalled" && b.expiry <= soon).map((b) => ({
+        name: b.nameAr,
+        lot: b.lot,
+        expiry: b.expiry,
+        quantity: b.quantity,
+        expired: b.expiry < date
+      })).sort((a, b) => a.expiry.localeCompare(b.expiry)),
+      quarantined: s.stock.filter((b) => b.status === "recalled" && b.quantity > 0).map((b) => ({ name: b.nameAr, lot: b.lot, quantity: b.quantity, reason: b.recall?.reason }))
+    };
+  }
+  var seedPar = () => [
+    { productId: "D10", location: "MAIN", min: 10 },
+    { productId: "D5", location: "MAIN", min: 6 },
+    { productId: "NS", location: "MAIN", min: 4 }
+  ];
+
   // public/engine.mjs
   function newState(demo = false, pins = null) {
     return {
       stock: demo ? seedDemo() : [],
       staff: demo ? seedStaff(pins) : [],
       departments: demo ? seedDepartments() : [],
+      par: demo ? seedPar() : [],
       sessions: {},
       audit: [],
       serials: {}
@@ -4927,6 +5519,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     const admin = actor.role === "admin";
     s.staff ||= [];
     s.departments ||= [];
+    s.par ||= [];
     const record = (event, extra) => log(s, event, extra);
     if (action === "status")
       return { mode: actor.demo ? "demo" : "live", authorized: true, location: actor.location };
@@ -4936,8 +5529,18 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         stock: s.stock,
         audit: s.audit.slice(-100).reverse(),
         staff: s.staff.map(publicStaff),
-        departments: s.departments
+        departments: s.departments,
+        par: s.par,
+        lowStock: lowStock(s)
       };
+    }
+    if (["par-save", "recall", "recall-lift", "stocktake", "report"].includes(action)) {
+      if (!admin) fail("AUTH", "\u0647\u0630\u0647 \u0627\u0644\u0639\u0645\u0644\u064A\u0629 \u0645\u062E\u0635\u0635\u0629 \u0644\u0644\u0625\u062F\u0627\u0631\u0629.");
+      if (action === "par-save") return savePar(s, p, actor, record);
+      if (action === "recall") return recall(s, p, actor, record);
+      if (action === "recall-lift") return liftRecall(s, p, actor, record);
+      if (action === "stocktake") return stocktake(s, p, actor, record);
+      return buildReport(s, p);
     }
     if (action === "intake-lookup") {
       if (!admin) fail("AUTH", "\u0627\u0644\u0625\u062F\u062E\u0627\u0644 \u0645\u062E\u0635\u0635 \u0644\u0644\u0625\u062F\u0627\u0631\u0629.");
@@ -4958,6 +5561,13 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       let x = validateBatch(p, actor.demo);
       let old = p.id ? s.stock.find((b) => b.id === p.id) : null;
       if (p.id && !old) fail("UNKNOWN", "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629.");
+      if (old?.status === "recalled" !== (x.status === "recalled"))
+        fail(
+          "RECALLED",
+          old?.status === "recalled" ? "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u0633\u062D\u0648\u0628\u0629. \u0623\u0644\u063A\u0650 \u0627\u0644\u0633\u062D\u0628 \u0645\u0646 \u0634\u0627\u0634\u0629 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A \u0623\u0648\u0644\u0627\u064B." : "\u0644\u0633\u062D\u0628 \u062A\u0634\u063A\u064A\u0644\u0629 \u0627\u0633\u062A\u062E\u062F\u0645 \u0634\u0627\u0634\u0629 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A \u0648\u0627\u0643\u062A\u0628 \u0627\u0644\u0633\u0628\u0628."
+        );
+      if (old?.recall) x.recall = old.recall;
+      if (old?.recallLifted) x.recallLifted = old.recallLifted;
       if (old && old.productId !== x.productId)
         fail("INVALID", "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u063A\u064A\u064A\u0631 \u0645\u0639\u0631\u0641 \u0627\u0644\u0635\u0646\u0641 \u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u0648\u062C\u0648\u062F\u0629.");
       if (s.stock.some(
@@ -4987,7 +5597,24 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     }
     const operator2 = ["scan", "cancel", "check", "take"].includes(action) ? requireOperator(s, p, actor) : null;
     if (action === "scan") {
-      const v = evaluate(s.stock, p.raw, actor.location);
+      let v;
+      try {
+        v = evaluate(s.stock, p.raw, actor.location);
+      } catch (e) {
+        if (e.code === "RECALLED") {
+          log(s, "RECALL_BLOCK", {
+            actor: actor.id,
+            staffId: operator2.id,
+            staffName: operator2.name,
+            batchId: e.batch.id,
+            name: e.batch.nameAr,
+            lot: e.batch.lot
+          });
+          delete e.batch;
+          e.persist = true;
+        }
+        throw e;
+      }
       if (v.serial && s.serials[v.batch.gtin + "|" + v.serial])
         fail("DUPLICATE", "\u0633\u0628\u0642 \u062A\u0633\u062C\u064A\u0644 \u0635\u0631\u0641 \u0647\u0630\u0647 \u0627\u0644\u0639\u0628\u0648\u0629 \u0627\u0644\u0645\u062A\u0633\u0644\u0633\u0644\u0629.");
       if (v.earlier) {
@@ -5067,6 +5694,8 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         department: department.name,
         operator: operator2.name,
         verifier: verifier?.name || null,
+        // Present when this product is now at or below its reorder level here.
+        low: stockNote(s, b.productId, b.location),
         at: (/* @__PURE__ */ new Date()).toISOString()
       };
       if (v.serial) s.serials[b.gtin + "|" + v.serial] = receipt.receipt;
@@ -5074,6 +5703,8 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       log(s, "DISPENSE", {
         actor: actor.id,
         batchId: b.id,
+        productId: b.productId,
+        name: b.nameAr,
         lot: b.lot,
         quantity: 1,
         remaining: b.quantity,
@@ -5111,12 +5742,12 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       if (!Number.isFinite(x)) continue;
       buckets[x < 0 ? 0 : x <= 30 ? 1 : x <= 60 ? 2 : x <= 90 ? 3 : 4].count += qty(b);
     }
-    const days = Array.from({ length: 7 }, (_, i) => {
+    const days2 = Array.from({ length: 7 }, (_, i) => {
       const x = /* @__PURE__ */ new Date(date + "T12:00:00Z");
       x.setUTCDate(x.getUTCDate() - 6 + i);
       return { date: x.toISOString().slice(0, 10), received: 0, dispensed: 0 };
     });
-    const byDay = new Map(days.map((x) => [x.date, x]));
+    const byDay = new Map(days2.map((x) => [x.date, x]));
     const dt = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Riyadh",
       year: "numeric",
@@ -5140,7 +5771,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       expiring: available.filter((b) => delta(b) <= 30).reduce((n, b) => n + qty(b), 0),
       riskProducts: new Set(stock.filter((b) => b.lasa || b.highAlert).map((b) => b.productId)).size,
       buckets,
-      days,
+      days: days2,
       attention: stock.filter((b) => qty(b) > 0 && delta(b) <= 30).map((b) => ({ ...b, days: delta(b) })).sort((a, b) => a.days - b.days).slice(0, 12),
       fefo: audit.filter((a) => a.event === "FEFO_BLOCK").length,
       check1: audit.filter((a) => a.event === "CHECK_1").length,
@@ -5382,6 +6013,12 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
   var toneSeconds = (name) => TONES[name].reduce((t, [, s]) => t + s, 0);
   var SOUND_MODES = ["all", "tones", "off"];
   var SOUND_LABELS = { all: "\u0635\u0648\u062A \u0648\u0643\u0644\u0627\u0645", tones: "\u0646\u063A\u0645\u0627\u062A \u0641\u0642\u0637", off: "\u0635\u0627\u0645\u062A" };
+  function packs(n) {
+    if (n === 0) return "\u0644\u0627 \u062A\u0648\u062C\u062F \u0639\u0628\u0648\u0627\u062A";
+    if (n === 1) return "\u0639\u0628\u0648\u0629 \u0648\u0627\u062D\u062F\u0629";
+    if (n === 2) return "\u0639\u0628\u0648\u062A\u0627\u0646";
+    return `${n} ${n >= 3 && n <= 10 ? "\u0639\u0628\u0648\u0627\u062A" : "\u0639\u0628\u0648\u0629"}`;
+  }
   function riskWords(b, lang) {
     const words = lang === "ar" ? [b.highAlert && "\u062F\u0648\u0627\u0621 \u0639\u0627\u0644\u064A \u0627\u0644\u062E\u0637\u0648\u0631\u0629", b.lasa && "\u062F\u0648\u0627\u0621 \u0645\u062A\u0634\u0627\u0628\u0647 \u0627\u0644\u0627\u0633\u0645 \u0623\u0648 \u0627\u0644\u0634\u0643\u0644"] : [b.highAlert && "high-alert medication", b.lasa && "look-alike sound-alike medication"];
     return words.filter(Boolean).join(lang === "ar" ? " \u0648" : " and ");
@@ -5411,12 +6048,14 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         };
       case "verified":
         return { tone: "ok", ar: "\u0627\u0643\u062A\u0645\u0644 \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0633\u062A\u0642\u0644.", en: "Independent check complete." };
-      case "dispensed":
+      case "dispensed": {
+        const low = data.low;
         return {
           tone: "success",
-          ar: data.department ? `\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C \u0625\u0644\u0649 ${data.department}.` : "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C.",
-          en: "Dispense recorded."
+          ar: (data.department ? `\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C \u0625\u0644\u0649 ${data.department}.` : "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C.") + (low ? ` \u062A\u0646\u0628\u064A\u0647: \u0627\u0644\u0631\u0635\u064A\u062F \u0645\u0646\u062E\u0641\u0636\u060C \u0627\u0644\u0645\u062A\u0628\u0642\u064A ${packs(low.available)}.` : ""),
+          en: "Dispense recorded." + (low ? ` Low stock: ${low.available} left.` : "")
         };
+      }
       case "stopped":
         return {
           tone: "stop",
@@ -5483,9 +6122,9 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       const list = voices();
       const arabic = list.find((v) => v.lang?.toLowerCase().startsWith("ar"));
       const english = list.find((v) => v.lang?.toLowerCase().startsWith("en"));
-      const text = arabic ? cue2.ar : cue2.en;
-      if (!text) return;
-      const u = new env.SpeechSynthesisUtterance(text);
+      const text2 = arabic ? cue2.ar : cue2.en;
+      if (!text2) return;
+      const u = new env.SpeechSynthesisUtterance(text2);
       u.lang = arabic ? arabic.lang : "en-US";
       u.voice = arabic || english || null;
       u.rate = 0.95;
@@ -5531,6 +6170,432 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     return { cue, unlock, cycle, setMode: setMode2, mode: () => mode };
   }
 
+  // public/operations.mjs
+  var TABS = [
+    ["report", "\u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631"],
+    ["count", "\u0627\u0644\u062C\u0631\u062F"],
+    ["recall", "\u0633\u062D\u0628 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0627\u062A"],
+    ["par", "\u062D\u062F \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0637\u0644\u0628"]
+  ];
+  var STATUS = { active: "\u0645\u062A\u0627\u062D\u0629", held: "\u0645\u062D\u062C\u0648\u0632\u0629", recalled: "\u0645\u0633\u062D\u0648\u0628\u0629" };
+  var shift = (date, n) => {
+    const d = /* @__PURE__ */ new Date(date + "T12:00:00Z");
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  var batches = (n) => n === 1 ? "\u062A\u0634\u063A\u064A\u0644\u0629 \u0648\u0627\u062D\u062F\u0629" : n === 2 ? "\u062A\u0634\u063A\u064A\u0644\u062A\u0627\u0646" : `${n} ${n >= 3 && n <= 10 ? "\u062A\u0634\u063A\u064A\u0644\u0627\u062A" : "\u062A\u0634\u063A\u064A\u0644\u0629"}`;
+  var when = (at) => new Date(at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh" });
+  function toCsv(header, rows) {
+    const cell = (v) => {
+      let t = String(v ?? "");
+      if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+      return '"' + t.replace(/"/g, '""') + '"';
+    };
+    return "\uFEFF" + [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+  }
+  function download(name, text2) {
+    const url = URL.createObjectURL(new Blob([text2], { type: "text/csv;charset=utf-8" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1e3);
+  }
+  async function mountOperations({ app: app3, api: api2, esc: esc2, icon: icon2, toast: toast2, staticDemo: staticDemo2, onAuth, place }) {
+    const base = staticDemo2 ? "?demo=1&admin=1" : "?admin=1";
+    let tab = new URLSearchParams(location.search).get("tab") || "report";
+    if (!TABS.some(([k]) => k === tab)) tab = "report";
+    let data = null, report = null, period = { from: today().slice(0, 8) + "01", to: today() };
+    const counts = /* @__PURE__ */ new Map(), recount = /* @__PURE__ */ new Set();
+    let countFilter = "";
+    const el = (id) => document.getElementById(id);
+    async function load() {
+      try {
+        data = await api2("list");
+      } catch (e) {
+        if (e.code === "AUTH") return onAuth();
+        app3.innerHTML = `<section class="stage"><div class="stage-inner"><h1>\u062A\u0639\u0630\u0631 \u0627\u0644\u062A\u062D\u0645\u064A\u0644</h1><p>${esc2(e.message)}</p></div></section>`;
+        return;
+      }
+      for (const [id, c] of counts) {
+        const b = data.stock.find((x) => x.id === id);
+        if (!b || b.quantity !== c.expected) {
+          counts.delete(id);
+          recount.add(id);
+        }
+      }
+      draw();
+    }
+    const products = () => {
+      const m = /* @__PURE__ */ new Map();
+      for (const b of data.stock) if (!m.has(b.productId)) m.set(b.productId, b);
+      return [...m.values()].sort((a, b) => a.nameAr.localeCompare(b.nameAr));
+    };
+    function draw() {
+      app3.setAttribute("aria-busy", "false");
+      const low = data.lowStock.length;
+      app3.innerHTML = `<div class="ops-wrap"><header class="analytics-header"><div><span class="eyebrow">\u0639\u0645\u0644\u064A\u0627\u062A \u0627\u0644\u0645\u062E\u0632\u0648\u0646</span><h1>\u0627\u0644\u062C\u0631\u062F \u0648\u0627\u0644\u0633\u062D\u0628 \u0648\u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631.</h1><p>\u0643\u0644 \u062A\u0639\u062F\u064A\u0644 \u064A\u064F\u0633\u062C\u064E\u0651\u0644 \u0641\u064A \u0633\u062C\u0644 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A \u0645\u0639 \u0627\u0644\u0633\u0628\u0628.${staticDemo2 ? " \u0628\u064A\u0627\u0646\u0627\u062A \u062A\u062C\u0631\u064A\u0628\u064A\u0629 \u0645\u062D\u0641\u0648\u0638\u0629 \u0639\u0644\u0649 \u0647\u0630\u0627 \u0627\u0644\u062C\u0647\u0627\u0632." : ""}</p></div><div class="admin-actions"><a class="secondary" href="${base}">${icon2("arrow")} \u0625\u062F\u0627\u0631\u0629 \u0627\u0644\u0645\u062E\u0632\u0648\u0646</a></div></header>${low ? `<div class="ops-alert" role="status">${icon2("alert")} ${low === 1 ? "\u0635\u0646\u0641 \u0648\u0627\u062D\u062F" : low === 2 ? "\u0635\u0646\u0641\u0627\u0646" : low <= 10 ? low + " \u0623\u0635\u0646\u0627\u0641" : low + " \u0635\u0646\u0641\u0627\u064B"} \u0639\u0646\u062F \u062D\u062F \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0637\u0644\u0628 \u0623\u0648 \u0623\u0642\u0644 \xB7 <button type="button" data-tab="par">\u0639\u0631\u0636</button></div>` : ""}<nav class="ops-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}</button>`).join("")}</nav><div id="ops-panel"></div></div>`;
+      app3.querySelectorAll("[data-tab]").forEach(
+        (b) => b.onclick = () => {
+          tab = b.dataset.tab;
+          const u = new URL(location.href);
+          u.searchParams.set("tab", tab);
+          history.replaceState(null, "", u);
+          draw();
+        }
+      );
+      ({ report: drawReport, count: drawCount, recall: drawRecall, par: drawPar })[tab]();
+    }
+    function drawReport() {
+      const t = today();
+      const quick = [
+        ["\u0627\u0644\u064A\u0648\u0645", t, t],
+        ["7 \u0623\u064A\u0627\u0645", shift(t, -6), t],
+        ["30 \u064A\u0648\u0645\u0627\u064B", shift(t, -29), t],
+        ["\u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631", t.slice(0, 8) + "01", t]
+      ];
+      el("ops-panel").innerHTML = `<section class="stage"><div class="stage-inner"><form id="report-form" class="ops-period"><div class="field"><label for="from">\u0645\u0646</label><input id="from" name="from" type="date" dir="ltr" required value="${esc2(period.from)}" max="${esc2(t)}"></div><div class="field"><label for="to">\u0625\u0644\u0649</label><input id="to" name="to" type="date" dir="ltr" required value="${esc2(period.to)}" max="${esc2(t)}"></div><button class="primary">${icon2("check")} \u0639\u0631\u0636 \u0627\u0644\u062A\u0642\u0631\u064A\u0631</button><div class="ops-quick">${quick.map(([l, f, to]) => `<button type="button" class="secondary" data-from="${f}" data-to="${to}">${l}</button>`).join("")}</div></form><div class="form-error" id="report-error" role="alert"></div></div></section><div id="report-body">${report ? reportBody(report) : ""}</div>`;
+      const run = async () => {
+        el("report-error").textContent = "";
+        try {
+          report = await api2("report", period);
+          el("report-body").innerHTML = reportBody(report);
+          bindReport();
+        } catch (e) {
+          el("report-error").textContent = e.message;
+        }
+      };
+      el("report-form").onsubmit = (e) => {
+        e.preventDefault();
+        period = { from: e.target.from.value, to: e.target.to.value };
+        run();
+      };
+      app3.querySelectorAll("[data-from]").forEach(
+        (b) => b.onclick = () => {
+          period = { from: b.dataset.from, to: b.dataset.to };
+          el("from").value = period.from;
+          el("to").value = period.to;
+          run();
+        }
+      );
+      if (report) bindReport();
+      else run();
+    }
+    const table = (head, rows, empty) => `<div class="table-wrap"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.length ? rows.join("") : `<tr><td colspan="${head.length}">${empty}</td></tr>`}</tbody></table></div>`;
+    const stat = (label, value, cls = "") => `<div class="ops-stat ${cls}"><span>${label}</span><b>${esc2(value)}</b></div>`;
+    function reportBody(r) {
+      const tr = (cells) => `<tr>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
+      return `<section class="stage report-sheet"><div class="stage-inner"><div class="report-head"><div><span class="eyebrow">\u062A\u0642\u0631\u064A\u0631 \u0627\u0644\u0641\u062A\u0631\u0629</span><h2 dir="ltr">${esc2(r.from)} \u2192 ${esc2(r.to)}</h2><p class="fine">\u0623\u064F\u0639\u062F\u0651 ${esc2(when(r.generatedAt))} \xB7 \u062A\u0648\u0642\u064A\u062A \u0627\u0644\u0631\u064A\u0627\u0636</p></div><div class="admin-actions"><button type="button" class="secondary" id="csv-dispense">${icon2("box")} \u0633\u062C\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C CSV</button><button type="button" class="secondary" id="csv-count">${icon2("box")} \u0641\u0631\u0648\u0642\u0627\u062A \u0627\u0644\u062C\u0631\u062F CSV</button><button type="button" class="secondary" id="print">\u0637\u0628\u0627\u0639\u0629</button></div></div>${r.truncated ? '<p class="form-error">\u0627\u0644\u0641\u062A\u0631\u0629 \u062A\u062D\u062A\u0648\u064A \u0623\u062D\u062F\u0627\u062B\u0627\u064B \u0623\u0643\u062B\u0631 \u0645\u0646 \u0627\u0644\u062D\u062F \u0627\u0644\u0645\u0642\u0631\u0648\u0621\u061B \u0627\u0644\u062A\u0642\u0631\u064A\u0631 \u063A\u064A\u0631 \u0645\u0643\u062A\u0645\u0644. \u0627\u062E\u062A\u0631 \u0641\u062A\u0631\u0629 \u0623\u0642\u0635\u0631.</p>' : ""}<div class="ops-stats">${stat("\u0639\u0628\u0648\u0627\u062A \u0645\u0635\u0631\u0648\u0641\u0629", r.dispensed)}${stat("\u0639\u0628\u0648\u0627\u062A \u0645\u0633\u062A\u0644\u0645\u0629", r.received)}${stat("\u062C\u0631\u062F \u0645\u0633\u062C\u0644", r.counts)}${stat("\u0641\u0631\u0648\u0642\u0627\u062A \u062C\u0631\u062F", r.adjustments.length, r.adjustments.length ? "warn" : "")}${stat("\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0635\u0631\u0641 \u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u0633\u062D\u0648\u0628\u0629", r.recallBlocks.length, r.recallBlocks.length ? "stop" : "")}${stat("\u062A\u0646\u0628\u064A\u0647\u0627\u062A FEFO", r.fefoBlocks)}</div><div class="report-grid"><div><h3>\u0627\u0644\u0625\u062E\u0631\u0627\u062C \u062D\u0633\u0628 \u0627\u0644\u0642\u0633\u0645</h3>${table(
+        ["\u0627\u0644\u0642\u0633\u0645", "\u0639\u0628\u0648\u0627\u062A"],
+        r.byDepartment.map((x) => tr([esc2(x.name), esc2(x.count)])),
+        "\u0644\u0627 \u064A\u0648\u062C\u062F \u0625\u062E\u0631\u0627\u062C \u0641\u064A \u0627\u0644\u0641\u062A\u0631\u0629."
+      )}</div><div><h3>\u062D\u0633\u0628 \u0627\u0644\u0645\u0648\u0638\u0641</h3>${table(
+        ["\u0627\u0644\u0645\u0648\u0638\u0641", "\u0635\u0631\u0641", "\u062A\u062D\u0642\u0642 \u0645\u0633\u062A\u0642\u0644"],
+        r.byStaff.map((x) => tr([esc2(x.name), esc2(x.dispensed), esc2(x.verified)])),
+        "\u0644\u0627 \u064A\u0648\u062C\u062F."
+      )}</div><div><h3>\u0623\u0643\u062B\u0631 \u0627\u0644\u0623\u062F\u0648\u064A\u0629 \u0635\u0631\u0641\u0627\u064B</h3>${table(
+        ["\u0627\u0644\u062F\u0648\u0627\u0621", "\u0639\u0628\u0648\u0627\u062A"],
+        r.byProduct.slice(0, 10).map((x) => tr([esc2(x.name), esc2(x.count)])),
+        "\u0644\u0627 \u064A\u0648\u062C\u062F."
+      )}</div><div><h3>\u0639\u0646\u062F \u062D\u062F \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0637\u0644\u0628 \u0623\u0648 \u0623\u0642\u0644 \xB7 \u0627\u0644\u0622\u0646</h3>${table(
+        ["\u0627\u0644\u062F\u0648\u0627\u0621", "\u0627\u0644\u0645\u062A\u0627\u062D", "\u0627\u0644\u062D\u062F"],
+        r.lowStock.map(
+          (x) => tr([
+            esc2(x.nameAr) + ` <small dir="ltr">${esc2(x.strength)}</small>`,
+            esc2(x.available),
+            esc2(x.min)
+          ])
+        ),
+        "\u0644\u0627 \u062A\u0648\u062C\u062F \u0623\u0635\u0646\u0627\u0641 \u0645\u0646\u062E\u0641\u0636\u0629."
+      )}</div></div><h3>\u064A\u0646\u062A\u0647\u064A \u062E\u0644\u0627\u0644 90 \u064A\u0648\u0645\u0627\u064B \xB7 \u0627\u0644\u0622\u0646</h3>${table(
+        ["\u0627\u0644\u062F\u0648\u0627\u0621", "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629", "\u0627\u0644\u0635\u0644\u0627\u062D\u064A\u0629", "\u0627\u0644\u0643\u0645\u064A\u0629"],
+        r.expiring.map(
+          (x) => tr([
+            esc2(x.name),
+            `<span dir="ltr">${esc2(x.lot)}</span>`,
+            `<span dir="ltr" class="${x.expired ? "is-stop" : ""}">${esc2(x.expiry)}</span>${x.expired ? " \xB7 \u0645\u0646\u062A\u0647\u064A\u0629" : ""}`,
+            esc2(x.quantity)
+          ])
+        ),
+        "\u0644\u0627 \u0634\u064A\u0621 \u062E\u0644\u0627\u0644 90 \u064A\u0648\u0645\u0627\u064B."
+      )}<h3>\u0641\u0631\u0648\u0642\u0627\u062A \u0627\u0644\u062C\u0631\u062F</h3>${table(
+        ["\u0627\u0644\u0648\u0642\u062A", "\u0627\u0644\u062F\u0648\u0627\u0621", "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629", "\u0627\u0644\u0646\u0638\u0627\u0645", "\u0627\u0644\u0645\u0639\u062F\u0648\u062F", "\u0627\u0644\u0641\u0631\u0642", "\u0627\u0644\u0633\u0628\u0628", "\u0627\u0644\u0639\u0627\u062F\u0651"],
+        r.adjustments.map(
+          (x) => tr([
+            `<span dir="ltr">${esc2(when(x.at))}</span>`,
+            esc2(x.name),
+            `<span dir="ltr">${esc2(x.lot)}</span>`,
+            esc2(x.expected),
+            esc2(x.counted),
+            `<b dir="ltr" class="${x.variance < 0 ? "is-stop" : "is-ok"}">${x.variance > 0 ? "+" : ""}${esc2(x.variance)}</b>`,
+            esc2(x.reason),
+            esc2(x.countedBy)
+          ])
+        ),
+        "\u0644\u0627 \u062A\u0648\u062C\u062F \u0641\u0631\u0648\u0642\u0627\u062A \u0641\u064A \u0627\u0644\u0641\u062A\u0631\u0629."
+      )}<h3>\u0627\u0644\u0633\u062D\u0628</h3>${table(
+        ["\u0627\u0644\u0648\u0642\u062A", "\u0627\u0644\u0625\u062C\u0631\u0627\u0621", "\u0627\u0644\u062F\u0648\u0627\u0621", "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629", "\u0627\u0644\u0633\u0628\u0628", "\u0627\u0644\u0645\u0631\u062C\u0639", "\u0627\u0644\u0643\u0645\u064A\u0629"],
+        r.recalls.map(
+          (x) => tr([
+            `<span dir="ltr">${esc2(when(x.at))}</span>`,
+            x.lifted ? "\u0625\u0644\u063A\u0627\u0621 \u0633\u062D\u0628" : '<b class="is-stop">\u0633\u062D\u0628</b>',
+            esc2(x.name),
+            `<span dir="ltr">${esc2(x.lot)}</span>`,
+            esc2(x.reason),
+            esc2(x.reference),
+            esc2(x.quantity ?? "\u2014")
+          ])
+        ),
+        "\u0644\u0627 \u064A\u0648\u062C\u062F \u0633\u062D\u0628 \u0641\u064A \u0627\u0644\u0641\u062A\u0631\u0629."
+      )}${r.recallBlocks.length ? `<h3 class="is-stop">\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0635\u0631\u0641 \u062A\u0634\u063A\u064A\u0644\u0627\u062A \u0645\u0633\u062D\u0648\u0628\u0629</h3>${table(
+        ["\u0627\u0644\u0648\u0642\u062A", "\u0627\u0644\u062F\u0648\u0627\u0621", "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629", "\u0627\u0644\u0645\u0648\u0638\u0641"],
+        r.recallBlocks.map(
+          (x) => tr([
+            `<span dir="ltr">${esc2(when(x.at))}</span>`,
+            esc2(x.name),
+            `<span dir="ltr">${esc2(x.lot)}</span>`,
+            esc2(x.staff)
+          ])
+        ),
+        ""
+      )}` : ""}<h3>\u0645\u062E\u0632\u0648\u0646 \u0645\u062D\u062C\u0648\u0631 (\u0645\u0633\u062D\u0648\u0628) \xB7 \u0627\u0644\u0622\u0646</h3>${table(
+        ["\u0627\u0644\u062F\u0648\u0627\u0621", "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629", "\u0627\u0644\u0643\u0645\u064A\u0629", "\u0627\u0644\u0633\u0628\u0628"],
+        r.quarantined.map(
+          (x) => tr([esc2(x.name), `<span dir="ltr">${esc2(x.lot)}</span>`, esc2(x.quantity), esc2(x.reason)])
+        ),
+        "\u0644\u0627 \u064A\u0648\u062C\u062F."
+      )}<p class="fine">\u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u0645\u0646 \u0633\u062C\u0644 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A \u0644\u0644\u0641\u062A\u0631\u0629 \u0627\u0644\u0645\u062E\u062A\u0627\u0631\u0629. \u0639\u062F\u062F \u0627\u0644\u0623\u062D\u062F\u0627\u062B \u0627\u0644\u0645\u0633\u062C\u0644\u0629 \u0644\u0627 \u064A\u0639\u0646\u064A \u0639\u062F\u062F \u0627\u0644\u0623\u062E\u0637\u0627\u0621 \u0627\u0644\u062A\u064A \u062A\u0645 \u0645\u0646\u0639\u0647\u0627.</p></div></section>`;
+    }
+    function bindReport() {
+      const r = report;
+      el("csv-dispense").onclick = () => download(
+        `mednova-dispense-${r.from}_${r.to}.csv`,
+        toCsv(
+          ["\u0627\u0644\u0648\u0642\u062A", "\u0627\u0644\u062F\u0648\u0627\u0621", "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629", "\u0627\u0644\u0642\u0633\u0645", "\u0627\u0644\u0645\u0634\u063A\u0651\u0644", "\u0627\u0644\u0645\u0631\u0627\u062C\u0639", "\u0631\u0642\u0645 \u0627\u0644\u0625\u064A\u0635\u0627\u0644"],
+          r.dispenseRows.map((x) => [
+            when(x.at),
+            x.name,
+            x.lot,
+            x.department,
+            x.operator,
+            x.verifier,
+            x.receipt
+          ])
+        )
+      );
+      el("csv-count").onclick = () => download(
+        `mednova-stocktake-${r.from}_${r.to}.csv`,
+        toCsv(
+          ["\u0627\u0644\u0648\u0642\u062A", "\u0627\u0644\u062F\u0648\u0627\u0621", "\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629", "\u0627\u0644\u0646\u0638\u0627\u0645", "\u0627\u0644\u0645\u0639\u062F\u0648\u062F", "\u0627\u0644\u0641\u0631\u0642", "\u0627\u0644\u0633\u0628\u0628", "\u0627\u0644\u0639\u0627\u062F\u0651"],
+          r.adjustments.map((x) => [
+            when(x.at),
+            x.name,
+            x.lot,
+            x.expected,
+            x.counted,
+            x.variance,
+            x.reason,
+            x.countedBy
+          ])
+        )
+      );
+      el("print").onclick = () => print();
+    }
+    function drawCount() {
+      const loc = data.stock.filter((b) => b.location === place);
+      el("ops-panel").innerHTML = `<section class="stage"><div class="stage-inner"><span class="eyebrow">\u062C\u0631\u062F \u0641\u0639\u0644\u064A</span><h2>\u0639\u062F\u0651 \u0627\u0644\u0639\u0628\u0648\u0627\u062A \u0639\u0644\u0649 \u0627\u0644\u0631\u0641</h2><p class="notice">\u0627\u0643\u062A\u0628 \u0627\u0644\u0639\u062F\u062F \u0627\u0644\u0641\u0639\u0644\u064A \u0644\u0643\u0644 \u062A\u0634\u063A\u064A\u0644\u0629 \u062A\u0639\u062F\u0651\u0647\u0627\u060C \u0623\u0648 \u0627\u0645\u0633\u062D \u0645\u0644\u0635\u0642\u0647\u0627 \u0644\u0644\u0627\u0646\u062A\u0642\u0627\u0644 \u0625\u0644\u064A\u0647\u0627. \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0627\u062A \u0627\u0644\u062A\u064A \u062A\u062A\u0631\u0643\u0647\u0627 \u0641\u0627\u0631\u063A\u0629 \u0644\u0627 \u062A\u062A\u063A\u064A\u0631. \u0625\u0630\u0627 \u062A\u063A\u064A\u0631 \u0627\u0644\u0631\u0635\u064A\u062F \u0623\u062B\u0646\u0627\u0621 \u0627\u0644\u0639\u062F (\u0625\u062E\u0631\u0627\u062C \u0623\u0648 \u0627\u0633\u062A\u0644\u0627\u0645) \u064A\u064F\u0637\u0644\u0628 \u0625\u0639\u0627\u062F\u0629 \u0639\u062F \u062A\u0644\u0643 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629.</p><form class="manual intake-scan" id="count-scan"><span class="picon">${icon2("scan")}</span><input id="count-raw" placeholder="\u0627\u0645\u0633\u062D \u0645\u0644\u0635\u0642 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0623\u0648 \u0627\u0628\u062D\u062B \u0628\u0627\u0644\u0627\u0633\u0645" autocomplete="off" aria-label="\u0628\u062D\u062B \u0623\u0648 \u0645\u0633\u062D" value="${esc2(countFilter)}"><button>\u0627\u0646\u062A\u0642\u0627\u0644</button></form><div class="table-wrap"><table class="count-table"><thead><tr><th>\u0627\u0644\u062F\u0648\u0627\u0621</th><th>\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</th><th>\u0627\u0644\u0635\u0644\u0627\u062D\u064A\u0629</th><th>\u0627\u0644\u062D\u0627\u0644\u0629</th><th>\u0631\u0635\u064A\u062F \u0627\u0644\u0646\u0638\u0627\u0645</th><th>\u0627\u0644\u0639\u062F\u062F \u0627\u0644\u0641\u0639\u0644\u064A</th><th>\u0627\u0644\u0641\u0631\u0642</th></tr></thead><tbody>${loc.map((b) => {
+        const c = counts.get(b.id);
+        return `<tr data-row="${esc2(b.id)}" data-search="${esc2((b.nameAr + " " + b.name + " " + b.lot + " " + b.code).toLowerCase())}" class="${recount.has(b.id) ? "recount" : ""}"><td>${esc2(b.nameAr)} <small dir="ltr">${esc2(b.strength)}</small>${recount.has(b.id) ? '<br><small class="is-stop">\u062A\u063A\u064A\u0631 \u0627\u0644\u0631\u0635\u064A\u062F \xB7 \u0623\u0639\u062F \u0627\u0644\u0639\u062F</small>' : ""}</td><td dir="ltr">${esc2(b.lot)}</td><td dir="ltr">${esc2(b.expiry)}</td><td>${STATUS[b.status]}</td><td>${esc2(b.quantity)}</td><td><input class="count-input" type="number" min="0" max="1000000" step="1" inputmode="numeric" data-count="${esc2(b.id)}" data-expected="${esc2(b.quantity)}" aria-label="\u0627\u0644\u0639\u062F\u062F \u0627\u0644\u0641\u0639\u0644\u064A ${esc2(b.nameAr)} ${esc2(b.lot)}" value="${c ? esc2(c.counted) : ""}"></td><td class="variance" data-variance="${esc2(b.id)}"></td></tr>`;
+      }).join(
+        ""
+      )}</tbody></table></div><form id="count-form" class="admin-form"><div class="form-grid"><div class="field"><label for="counted-by">\u0645\u0646 \u0642\u0627\u0645 \u0628\u0627\u0644\u0639\u062F</label><input id="counted-by" name="countedBy" required maxlength="80"></div><div class="field"><label for="count-reason">\u0633\u0628\u0628 \u0627\u0644\u0641\u0631\u0648\u0642\u0627\u062A (\u0625\u0644\u0632\u0627\u0645\u064A \u0625\u0646 \u0648\u064F\u062C\u062F\u062A)</label><input id="count-reason" name="reason" maxlength="200" placeholder="\u0645\u062B\u0627\u0644: \u0639\u0628\u0648\u0629 \u062A\u0627\u0644\u0641\u0629\u060C \u062E\u0637\u0623 \u0627\u0633\u062A\u0644\u0627\u0645"></div></div><p class="fine" id="count-summary"></p><div class="form-error" id="count-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon2("check")} \u062D\u0641\u0638 \u0627\u0644\u062C\u0631\u062F</button><button type="button" class="secondary" id="count-clear">\u0645\u0633\u062D \u0627\u0644\u0625\u062F\u062E\u0627\u0644\u0627\u062A</button></div></form></div></section>`;
+      const summary = () => {
+        let lines = 0, diff = 0, net = 0;
+        for (const [id, c] of counts) {
+          lines++;
+          const v = c.counted - c.expected;
+          if (v) diff++;
+          net += v;
+          const cell = app3.querySelector(`[data-variance="${CSS.escape(id)}"]`);
+          if (cell)
+            cell.innerHTML = v ? `<b dir="ltr" class="${v < 0 ? "is-stop" : "is-ok"}">${v > 0 ? "+" : ""}${v}</b>` : '<span class="is-ok">\u0645\u0637\u0627\u0628\u0642</span>';
+        }
+        el("count-summary").textContent = lines ? `\u0627\u0644\u0645\u0639\u062F\u0648\u062F: ${batches(lines)} \xB7 \u0628\u0641\u0631\u0648\u0642\u0627\u062A: ${diff} \xB7 \u0627\u0644\u0635\u0627\u0641\u064A ${net > 0 ? "+" : ""}${net}` : "\u0644\u0645 \u062A\u064F\u062F\u062E\u0644 \u0623\u064A \u0623\u0639\u062F\u0627\u062F \u0628\u0639\u062F.";
+      };
+      const filter = () => {
+        const q = countFilter.trim().toLowerCase();
+        app3.querySelectorAll("[data-row]").forEach((r) => {
+          r.hidden = !!q && !r.dataset.search.includes(q);
+        });
+      };
+      app3.querySelectorAll("[data-count]").forEach((input) => {
+        input.oninput = () => {
+          const id = input.dataset.count;
+          recount.delete(id);
+          const n = input.value === "" ? null : Number(input.value);
+          if (n === null || !Number.isSafeInteger(n) || n < 0) {
+            counts.delete(id);
+            const cell = app3.querySelector(`[data-variance="${CSS.escape(id)}"]`);
+            if (cell) cell.textContent = "";
+          } else counts.set(id, { counted: n, expected: Number(input.dataset.expected) });
+          summary();
+        };
+      });
+      el("count-raw").oninput = (e) => {
+        countFilter = e.target.value;
+        filter();
+      };
+      el("count-scan").onsubmit = (e) => {
+        e.preventDefault();
+        const raw = el("count-raw").value;
+        let b = null;
+        try {
+          const s = parseScan(raw);
+          b = data.stock.find(
+            (x) => s.kind === "internal" ? x.code === s.code : x.gtin === s.gtin && (!s.lot || x.lot === s.lot)
+          ) || null;
+        } catch {
+        }
+        if (!b) return filter();
+        countFilter = "";
+        el("count-raw").value = "";
+        filter();
+        const input = app3.querySelector(`[data-count="${CSS.escape(b.id)}"]`);
+        input.scrollIntoView({ block: "center" });
+        input.focus();
+      };
+      el("count-clear").onclick = () => {
+        counts.clear();
+        recount.clear();
+        drawCount();
+      };
+      el("count-form").onsubmit = async (e) => {
+        e.preventDefault();
+        if (!counts.size) {
+          el("count-error").textContent = "\u0623\u062F\u062E\u0644 \u0627\u0644\u0639\u062F\u062F \u0627\u0644\u0641\u0639\u0644\u064A \u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0648\u0627\u062D\u062F\u0629 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644.";
+          return;
+        }
+        const f = e.target;
+        try {
+          const r = await api2("stocktake", {
+            countedBy: f.countedBy.value,
+            reason: f.reason.value,
+            items: [...counts].map(([batchId, c]) => ({ batchId, ...c }))
+          });
+          counts.clear();
+          recount.clear();
+          toast2(`\u062A\u0645 \u062D\u0641\u0638 \u0627\u0644\u062C\u0631\u062F \xB7 ${batches(r.lines)} \xB7 \u062A\u0639\u062F\u064A\u0644\u0627\u062A: ${r.adjusted}`);
+          await load();
+        } catch (err) {
+          el("count-error").textContent = err.message;
+          if (err.code === "CHANGED") {
+            const kept = { by: f.countedBy.value, reason: f.reason.value };
+            await load();
+            el("counted-by").value = kept.by;
+            el("count-reason").value = kept.reason;
+            el("count-error").textContent = err.message;
+          }
+        }
+      };
+      filter();
+      summary();
+    }
+    function drawRecall() {
+      const list = products();
+      const recalled = data.stock.filter((b) => b.status === "recalled");
+      const groups = /* @__PURE__ */ new Map();
+      for (const b of recalled) {
+        const k = b.productId + "|" + b.lot;
+        if (!groups.has(k)) groups.set(k, { ...b, quantity: 0, places: [] });
+        groups.get(k).quantity += b.quantity;
+        groups.get(k).places.push(b.location);
+      }
+      el("ops-panel").innerHTML = `<section class="stage"><div class="stage-inner"><span class="eyebrow">\u0633\u062D\u0628 \u062A\u0634\u063A\u064A\u0644\u0629</span><h2>\u0625\u064A\u0642\u0627\u0641 \u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u0646 \u0627\u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645</h2><p class="notice">\u064A\u0648\u0642\u0641 \u0627\u0644\u0633\u062D\u0628 \u062C\u0645\u064A\u0639 \u0639\u0628\u0648\u0627\u062A \u0631\u0642\u0645 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0647\u0630\u0627 \u0641\u064A \u0643\u0644 \u0627\u0644\u0645\u0648\u0627\u0642\u0639 \u0641\u0648\u0631\u0627\u064B. \u0623\u064A \u0645\u0633\u062D \u0644\u0627\u062D\u0642 \u0644\u0647\u0627 \u064A\u064F\u0631\u0641\u0636 \u0648\u064A\u064F\u0633\u062C\u064E\u0651\u0644.</p><form id="recall-form" class="admin-form"><div class="form-grid"><div class="field"><label for="recall-product">\u0627\u0644\u0635\u0646\u0641</label><select id="recall-product" name="productId" required><option value="">\u0627\u062E\u062A\u0631 \u0627\u0644\u0635\u0646\u0641</option>${list.map((b) => `<option value="${esc2(b.productId)}">${esc2(b.nameAr)} \xB7 ${esc2(b.strength)}</option>`).join("")}</select></div><div class="field"><label for="recall-lot">\u0631\u0642\u0645 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</label><select id="recall-lot" name="lot" required disabled><option value="">\u0627\u062E\u062A\u0631 \u0627\u0644\u0635\u0646\u0641 \u0623\u0648\u0644\u0627\u064B</option></select></div><div class="field"><label for="recall-reason">\u0627\u0644\u0633\u0628\u0628</label><input id="recall-reason" name="reason" required maxlength="200" placeholder="\u0645\u062B\u0627\u0644: \u0625\u0634\u0639\u0627\u0631 \u0633\u062D\u0628 \u0645\u0646 \u0627\u0644\u0645\u0648\u0631\u062F"></div><div class="field"><label for="recall-ref">\u0627\u0644\u0645\u0631\u062C\u0639 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)</label><input id="recall-ref" name="reference" maxlength="80" dir="ltr" placeholder="SFDA / supplier ref."></div></div><label class="inline-check"><input type="checkbox" id="recall-confirm" required> \u062A\u0623\u0643\u062F\u062A \u0645\u0646 \u0627\u0644\u0635\u0646\u0641 \u0648\u0631\u0642\u0645 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</label><p class="fine" id="recall-impact"></p><div class="form-error" id="recall-error" role="alert"></div><div class="admin-actions"><button class="primary danger" style="flex:none">${icon2("alert")} \u0633\u062D\u0628 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</button></div></form></div></section><section class="stage"><div class="stage-inner"><h2>\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0627\u062A \u0627\u0644\u0645\u0633\u062D\u0648\u0628\u0629 <span class="tag">${groups.size}</span></h2>${groups.size ? [...groups.values()].map(
+        (g) => `<article class="recall-card"><div><b>${esc2(g.nameAr)}</b> <small dir="ltr">${esc2(g.strength)} \xB7 ${esc2(g.lot)}</small><p>${esc2(g.recall?.reason || "")}${g.recall?.reference ? ` \xB7 <span dir="ltr">${esc2(g.recall.reference)}</span>` : ""}</p><small>${g.recall?.at ? esc2(when(g.recall.at)) + " \xB7 " : ""}\u0645\u062D\u062C\u0648\u0631: ${esc2(packs(g.quantity))} \xB7 ${esc2(g.places.join("\u060C "))}</small></div><form class="inline-form lift-form" data-product="${esc2(g.productId)}" data-lot="${esc2(g.lot)}"><input name="reason" required maxlength="200" placeholder="\u0633\u0628\u0628 \u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u0633\u062D\u0628" aria-label="\u0633\u0628\u0628 \u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u0633\u062D\u0628"><button class="secondary">\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u0633\u062D\u0628</button></form></article>`
+      ).join("") + '<p class="fine">\u0639\u0646\u062F \u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u0633\u062D\u0628 \u062A\u0639\u0648\u062F \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 "\u0645\u062D\u062C\u0648\u0632\u0629"\u060C \u062B\u0645 \u062A\u0641\u0631\u062C \u0639\u0646\u0647\u0627 \u0627\u0644\u0635\u064A\u062F\u0644\u064A\u0629 \u0645\u0646 \u0646\u0645\u0648\u0630\u062C \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0628\u0639\u062F \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629.</p>' : '<p class="fine">\u0644\u0627 \u062A\u0648\u062C\u062F \u062A\u0634\u063A\u064A\u0644\u0627\u062A \u0645\u0633\u062D\u0648\u0628\u0629.</p>'}</div></section>`;
+      const product = el("recall-product"), lot = el("recall-lot");
+      const impact = () => {
+        const rows = data.stock.filter(
+          (b) => b.productId === product.value && b.lot === lot.value && b.status !== "recalled"
+        );
+        el("recall-impact").textContent = rows.length ? `\u0633\u064A\u0648\u0642\u0641 ${batches(rows.length)} \xB7 ${packs(rows.reduce((n, b) => n + b.quantity, 0))}.` : "";
+      };
+      product.onchange = () => {
+        const lots = [
+          ...new Map(
+            data.stock.filter((b) => b.productId === product.value).map((b) => [b.lot, b])
+          ).values()
+        ];
+        lot.disabled = !lots.length;
+        lot.innerHTML = '<option value="">\u0627\u062E\u062A\u0631 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</option>' + lots.map(
+          (b) => `<option value="${esc2(b.lot)}" ${b.status === "recalled" ? "disabled" : ""}>${esc2(b.lot)} \xB7 ${esc2(b.expiry)}${b.status === "recalled" ? " \xB7 \u0645\u0633\u062D\u0648\u0628\u0629" : ""}</option>`
+        ).join("");
+        impact();
+      };
+      lot.onchange = impact;
+      el("recall-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const f = e.target;
+        try {
+          const r = await api2("recall", {
+            productId: f.productId.value,
+            lot: f.lot.value,
+            reason: f.reason.value,
+            reference: f.reference.value
+          });
+          toast2(`\u062A\u0645 \u0633\u062D\u0628 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \xB7 \u0645\u062D\u062C\u0648\u0631: ${packs(r.quantity)}`);
+          await load();
+        } catch (err) {
+          el("recall-error").textContent = err.message;
+        }
+      };
+      app3.querySelectorAll(".lift-form").forEach(
+        (f) => f.onsubmit = async (e) => {
+          e.preventDefault();
+          try {
+            await api2("recall-lift", {
+              productId: f.dataset.product,
+              lot: f.dataset.lot,
+              reason: f.reason.value
+            });
+            toast2("\u0623\u064F\u0644\u063A\u064A \u0627\u0644\u0633\u062D\u0628 \xB7 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u062D\u062C\u0648\u0632\u0629 \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629");
+            await load();
+          } catch (err) {
+            toast2(err.message, true);
+          }
+        }
+      );
+    }
+    function drawPar() {
+      const rows = products().map((b) => {
+        const level = data.par.find((x) => x.productId === b.productId && x.location === place);
+        const low = data.lowStock.find((x) => x.productId === b.productId);
+        const available = data.stock.filter(
+          (x) => x.productId === b.productId && x.location === place && x.approved && x.status === "active" && x.expiry >= today()
+        ).reduce((n, x) => n + x.quantity, 0);
+        return { b, level, low, available };
+      });
+      rows.sort((x, y) => !!y.low - !!x.low || x.b.nameAr.localeCompare(y.b.nameAr));
+      el("ops-panel").innerHTML = `<section class="stage"><div class="stage-inner"><span class="eyebrow">\u062D\u062F \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0637\u0644\u0628</span><h2>\u0645\u062A\u0649 \u0646\u0637\u0644\u0628 \u0645\u062E\u0632\u0648\u0646\u0627\u064B \u062C\u062F\u064A\u062F\u0627\u064B\u061F</h2><p class="notice">\u0639\u0646\u062F\u0645\u0627 \u064A\u0635\u0644 \u0627\u0644\u0631\u0635\u064A\u062F \u0627\u0644\u0645\u062A\u0627\u062D \u0644\u0644\u0635\u0631\u0641 (\u0645\u0639\u062A\u0645\u062F\u060C \u063A\u064A\u0631 \u0645\u062D\u062C\u0648\u0632\u060C \u063A\u064A\u0631 \u0645\u0646\u062A\u0647\u064D) \u0625\u0644\u0649 \u0627\u0644\u062D\u062F \u0623\u0648 \u0623\u0642\u0644\u060C \u064A\u0638\u0647\u0631 \u0627\u0644\u0635\u0646\u0641 \u0641\u064A \u0627\u0644\u062A\u0646\u0628\u064A\u0647\u0627\u062A \u0648\u062A\u0646\u0628\u0651\u0647 \u0645\u062D\u0637\u0629 \u0627\u0644\u0645\u0633\u062D \u0628\u0639\u062F \u0627\u0644\u0625\u062E\u0631\u0627\u062C. \u0627\u062A\u0631\u0643 \u0627\u0644\u062D\u062F 0 \u0644\u0625\u064A\u0642\u0627\u0641\u0647.</p><div class="table-wrap"><table><thead><tr><th>\u0627\u0644\u0635\u0646\u0641</th><th>\u0627\u0644\u0645\u062A\u0627\u062D \u0627\u0644\u0622\u0646</th><th>\u0627\u0644\u062D\u062F</th><th>\u0627\u0644\u062D\u0627\u0644\u0629</th><th></th></tr></thead><tbody>${rows.map(
+        ({ b, level, low, available }) => `<tr class="${low ? "is-low" : ""}"><td>${esc2(b.nameAr)} <small dir="ltr">${esc2(b.strength)}</small></td><td>${esc2(available)}</td><td><input type="number" class="count-input" min="0" max="100000" step="1" inputmode="numeric" data-par="${esc2(b.productId)}" value="${esc2(level?.min ?? 0)}" aria-label="\u062D\u062F \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0637\u0644\u0628 ${esc2(b.nameAr)}"></td><td>${!level ? '<span class="fine">\u0628\u0644\u0627 \u062D\u062F</span>' : low ? `<b class="is-stop">${icon2("alert")} \u0627\u0637\u0644\u0628 \u0627\u0644\u0622\u0646</b>` : '<span class="is-ok">\u0643\u0627\u0641\u064D</span>'}</td><td><button type="button" data-save-par="${esc2(b.productId)}">\u062D\u0641\u0638</button></td></tr>`
+      ).join("")}</tbody></table></div></div></section>`;
+      app3.querySelectorAll("[data-save-par]").forEach(
+        (btn) => btn.onclick = async () => {
+          const id = btn.dataset.savePar;
+          const input = app3.querySelector(`[data-par="${CSS.escape(id)}"]`);
+          try {
+            await api2("par-save", { productId: id, min: Number(input.value) });
+            toast2("\u062A\u0645 \u062D\u0641\u0638 \u062D\u062F \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0637\u0644\u0628");
+            await load();
+          } catch (err) {
+            toast2(err.message, true);
+          }
+        }
+      );
+    }
+    await load();
+  }
+
   // public/app.mjs
   var app = document.querySelector("#app");
   var banner = document.querySelector("#banner");
@@ -5540,6 +6605,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
   var aboutMode = view2 === "about" && !adminMode;
   var analyticsMode = view2 === "analytics" && adminMode;
   var assetsMode = view2 === "assets" && adminMode;
+  var operationsMode = view2 === "operations" && adminMode;
   var assetSrc = (path) => globalThis.MEDNOVA_PREVIEW_ASSETS?.[path] ?? path;
   document.addEventListener(
     "error",
@@ -5691,7 +6757,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     return `<div class="operator-bar" role="status"><span class="operator-who">${icon("shield")} <span>\u0627\u0644\u0645\u0634\u063A\u0651\u0644</span> <b>${esc(s.name)}</b> <small>${esc(ROLES[s.role] || "")}</small></span><button class="secondary" id="sign-out">\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062E\u0631\u0648\u062C</button></div>`;
   }
   var STRIP_ICONS = { ok: "check", attention: "alert", stop: "alert", success: "check" };
-  var statusStrip = (state, text) => `<div class="status-strip status-${state}" role="status">${icon(STRIP_ICONS[state])}<span>${esc(text)}</span></div>`;
+  var statusStrip = (state, text2) => `<div class="status-strip status-${state}" role="status">${icon(STRIP_ICONS[state])}<span>${esc(text2)}</span></div>`;
   function render(body, cls = "result", extra = "", state = "") {
     clearTimeout(toastTimer);
     document.querySelector(".toast")?.remove();
@@ -5864,7 +6930,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
   function message(title, msg, kind = "error", receipt = null) {
     screen = kind;
     render(
-      `<div class="message-icon ${kind === "error" ? "red" : ""}">${icon(kind === "error" ? "alert" : "check")}</div>${statusStrip(kind === "error" ? "stop" : "success", kind === "error" ? "\u0645\u0648\u0642\u0648\u0641 \xB7 \u0644\u0645 \u064A\u064F\u0633\u062C\u064E\u0651\u0644 \u0623\u064A \u0625\u062E\u0631\u0627\u062C" : "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C")}<h1>${esc(title)}</h1><p>${esc(msg)}</p>${receipt ? `<p class="fine">\u0627\u0644\u0645\u062A\u0628\u0642\u064A: ${esc(receipt.remaining)} \u0639\u0628\u0648\u0629 \xB7 ${esc(receipt.lot)}</p>${receipt.department ? `<p class="receipt-who">\u0627\u0644\u0642\u0633\u0645: <b>${esc(receipt.department)}</b> \xB7 \u0627\u0644\u0645\u0634\u063A\u0651\u0644: <b>${esc(receipt.operator)}</b>${receipt.verifier ? ` \xB7 \u0627\u0644\u0645\u0631\u0627\u062C\u0639: <b>${esc(receipt.verifier)}</b>` : ""}</p>` : ""}` : ""}<div class="actions"><button id="next" class="primary">${icon("scan")} \u0627\u0644\u0645\u0633\u062D \u0627\u0644\u062A\u0627\u0644\u064A</button></div>`,
+      `<div class="message-icon ${kind === "error" ? "red" : ""}">${icon(kind === "error" ? "alert" : "check")}</div>${statusStrip(kind === "error" ? "stop" : "success", kind === "error" ? "\u0645\u0648\u0642\u0648\u0641 \xB7 \u0644\u0645 \u064A\u064F\u0633\u062C\u064E\u0651\u0644 \u0623\u064A \u0625\u062E\u0631\u0627\u062C" : "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C")}<h1>${esc(title)}</h1><p>${esc(msg)}</p>${receipt ? `<p class="fine">\u0627\u0644\u0645\u062A\u0628\u0642\u064A: ${esc(receipt.remaining)} \u0639\u0628\u0648\u0629 \xB7 ${esc(receipt.lot)}</p>${receipt.department ? `<p class="receipt-who">\u0627\u0644\u0642\u0633\u0645: <b>${esc(receipt.department)}</b> \xB7 \u0627\u0644\u0645\u0634\u063A\u0651\u0644: <b>${esc(receipt.operator)}</b>${receipt.verifier ? ` \xB7 \u0627\u0644\u0645\u0631\u0627\u062C\u0639: <b>${esc(receipt.verifier)}</b>` : ""}</p>` : ""}${receipt.low ? `<p class="low-note" role="status">${icon("alert")} \u0627\u0644\u0631\u0635\u064A\u062F \u0645\u0646\u062E\u0641\u0636: \u0627\u0644\u0645\u062A\u0627\u062D ${esc(packs(receipt.low.available))} \xB7 \u062D\u062F \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0637\u0644\u0628 ${esc(receipt.low.min)}. \u0623\u0628\u0644\u063A \u0627\u0644\u0635\u064A\u062F\u0644\u064A\u0629.</p>` : ""}` : ""}<div class="actions"><button id="next" class="primary">${icon("scan")} \u0627\u0644\u0645\u0633\u062D \u0627\u0644\u062A\u0627\u0644\u064A</button></div>`,
       "message-stage",
       "",
       kind === "error" ? "stop" : "success"
@@ -6295,13 +7361,12 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     let fields = adminFields.map(
       ([k, l, t]) => `<div class="field"><label for="${k}">${l}</label><input id="${k}" name="${k}" type="${t}" ${k === "gtin" ? "" : "required"} ${t === "number" ? 'min="0" max="1000000" step="1"' : ""} value="${esc(x[k] ?? "")}"></div>`
     ).join("");
-    app.innerHTML = `<div class="admin"><div class="admin-head"><div><span class="eyebrow">INVENTORY CONTROL</span><h1>\u0625\u062F\u0627\u0631\u0629 \u0627\u0644\u0645\u062E\u0632\u0648\u0646</h1></div><div class="admin-actions"><a class="secondary" href="?admin=1&view=assets">${icon("box")} \u0645\u0643\u062A\u0628\u0629 \u0627\u0644\u0635\u0648\u0631</a><a class="secondary analytics-link" href="${analyticsHref()}">${icon("box")} \u0627\u0644\u062A\u062D\u0644\u064A\u0644\u0627\u062A</a><a class="secondary" href="${staticDemo ? "?demo=1" : "./"}">${icon("arrow")} \u0645\u062D\u0637\u0629 \u0627\u0644\u0645\u0633\u062D</a>${staticDemo ? "" : '<button id="logout" class="secondary">\u062E\u0631\u0648\u062C</button>'}</div></div><section class="stage intake-stage"><div class="stage-inner"><div class="intake-top"><div><span class="eyebrow">SMART INTAKE / GS1</span><h2>\u0627\u0633\u062A\u0644\u0627\u0645 \u0627\u0644\u0623\u062F\u0648\u064A\u0629 \u0628\u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062F</h2><p class="notice">\u0627\u0645\u0633\u062D \u0627\u0644\u0639\u0628\u0648\u0629 \u0623\u0648\u0644\u0627\u064B. \u0633\u064A\u0633\u062A\u0631\u062C\u0639 \u0627\u0644\u0646\u0638\u0627\u0645 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0635\u0646\u0641 \u0648\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0648\u064A\u0637\u0644\u0628 \u0627\u0644\u0646\u0627\u0642\u0635 \u0641\u0642\u0637.</p></div><span class="picon">${icon("scan")}</span></div><form class="manual intake-scan" id="intake-scan"><span class="picon">${icon("scan")}</span><input id="intake-raw" name="raw" aria-label="\u0628\u0627\u0631\u0643\u0648\u062F \u0627\u0644\u0627\u0633\u062A\u0644\u0627\u0645" placeholder="GTIN / GS1 DataMatrix / MN-" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" inputmode="text"><button type="submit">\u0642\u0631\u0627\u0621\u0629</button></form><div class="intake-status" id="intake-status" role="status"><span class="dot"></span> \u062C\u0627\u0647\u0632 \u0644\u0644\u0645\u0633\u062D \u2022 \u0642\u0627\u0631\u0626 USB / Bluetooth</div><div id="intake-result"></div></div></section><details class="stage manual-admin" ${editing ? "open" : ""}><summary>\u0627\u0644\u0625\u062F\u062E\u0627\u0644 \u0627\u0644\u064A\u062F\u0648\u064A / \u062A\u0639\u062F\u064A\u0644 \u062A\u0634\u063A\u064A\u0644\u0629</summary><div class="stage-inner"><h2 style="margin:0 0 12px">${editing ? "\u062A\u062D\u062F\u064A\u062B \u062A\u0634\u063A\u064A\u0644\u0629" : "\u0625\u0636\u0627\u0641\u0629 \u062A\u0634\u063A\u064A\u0644\u0629"}</h2><p class="notice">\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u062A\u0631\u0643\u064A\u0632 \u0648\u0627\u0644\u0634\u0643\u0644 \u0648\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0648\u0627\u0644\u0635\u0644\u0627\u062D\u064A\u0629 \u0628\u062F\u0642\u0629. \u0644\u0627 \u064A\u0639\u062A\u0645\u062F \u062A\u0635\u0646\u064A\u0641 \u0627\u0644\u062E\u0637\u0648\u0631\u0629 \u0623\u0648 \u0627\u0644\u0635\u0648\u0631 \u0625\u0644\u0627 \u0627\u0644\u0645\u0633\u0624\u0648\u0644 \u0627\u0644\u0635\u064A\u062F\u0644\u064A.</p><form id="batch-form"><div class="fields">${fields}<div class="field"><label for="status">\u062D\u0627\u0644\u0629 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</label><select id="status" name="status">${[
+    app.innerHTML = `<div class="admin"><div class="admin-head"><div><span class="eyebrow">INVENTORY CONTROL</span><h1>\u0625\u062F\u0627\u0631\u0629 \u0627\u0644\u0645\u062E\u0632\u0648\u0646</h1></div><div class="admin-actions"><a class="secondary" href="?admin=1&view=assets">${icon("box")} \u0645\u0643\u062A\u0628\u0629 \u0627\u0644\u0635\u0648\u0631</a><a class="secondary" href="${operationsHref()}">${icon("check")} \u0627\u0644\u062C\u0631\u062F \u0648\u0627\u0644\u0633\u062D\u0628 \u0648\u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631</a><a class="secondary analytics-link" href="${analyticsHref()}">${icon("box")} \u0627\u0644\u062A\u062D\u0644\u064A\u0644\u0627\u062A</a><a class="secondary" href="${staticDemo ? "?demo=1" : "./"}">${icon("arrow")} \u0645\u062D\u0637\u0629 \u0627\u0644\u0645\u0633\u062D</a>${staticDemo ? "" : '<button id="logout" class="secondary">\u062E\u0631\u0648\u062C</button>'}</div></div>${d.lowStock?.length ? `<div class="ops-alert" role="status">${icon("alert")} \u0639\u0646\u062F \u062D\u062F \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0637\u0644\u0628 \u0623\u0648 \u0623\u0642\u0644: ${d.lowStock.map((x2) => `${esc(x2.nameAr)} (${esc(x2.available)}/${esc(x2.min)})`).join("\u060C ")} \xB7 <a href="${operationsHref("par")}">\u0639\u0631\u0636</a></div>` : ""}<section class="stage intake-stage"><div class="stage-inner"><div class="intake-top"><div><span class="eyebrow">SMART INTAKE / GS1</span><h2>\u0627\u0633\u062A\u0644\u0627\u0645 \u0627\u0644\u0623\u062F\u0648\u064A\u0629 \u0628\u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062F</h2><p class="notice">\u0627\u0645\u0633\u062D \u0627\u0644\u0639\u0628\u0648\u0629 \u0623\u0648\u0644\u0627\u064B. \u0633\u064A\u0633\u062A\u0631\u062C\u0639 \u0627\u0644\u0646\u0638\u0627\u0645 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0635\u0646\u0641 \u0648\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0648\u064A\u0637\u0644\u0628 \u0627\u0644\u0646\u0627\u0642\u0635 \u0641\u0642\u0637.</p></div><span class="picon">${icon("scan")}</span></div><form class="manual intake-scan" id="intake-scan"><span class="picon">${icon("scan")}</span><input id="intake-raw" name="raw" aria-label="\u0628\u0627\u0631\u0643\u0648\u062F \u0627\u0644\u0627\u0633\u062A\u0644\u0627\u0645" placeholder="GTIN / GS1 DataMatrix / MN-" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" inputmode="text"><button type="submit">\u0642\u0631\u0627\u0621\u0629</button></form><div class="intake-status" id="intake-status" role="status"><span class="dot"></span> \u062C\u0627\u0647\u0632 \u0644\u0644\u0645\u0633\u062D \u2022 \u0642\u0627\u0631\u0626 USB / Bluetooth</div><div id="intake-result"></div></div></section><details class="stage manual-admin" ${editing ? "open" : ""}><summary>\u0627\u0644\u0625\u062F\u062E\u0627\u0644 \u0627\u0644\u064A\u062F\u0648\u064A / \u062A\u0639\u062F\u064A\u0644 \u062A\u0634\u063A\u064A\u0644\u0629</summary><div class="stage-inner"><h2 style="margin:0 0 12px">${editing ? "\u062A\u062D\u062F\u064A\u062B \u062A\u0634\u063A\u064A\u0644\u0629" : "\u0625\u0636\u0627\u0641\u0629 \u062A\u0634\u063A\u064A\u0644\u0629"}</h2><p class="notice">\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u062A\u0631\u0643\u064A\u0632 \u0648\u0627\u0644\u0634\u0643\u0644 \u0648\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0648\u0627\u0644\u0635\u0644\u0627\u062D\u064A\u0629 \u0628\u062F\u0642\u0629. \u0644\u0627 \u064A\u0639\u062A\u0645\u062F \u062A\u0635\u0646\u064A\u0641 \u0627\u0644\u062E\u0637\u0648\u0631\u0629 \u0623\u0648 \u0627\u0644\u0635\u0648\u0631 \u0625\u0644\u0627 \u0627\u0644\u0645\u0633\u0624\u0648\u0644 \u0627\u0644\u0635\u064A\u062F\u0644\u064A.</p><form id="batch-form"><div class="fields">${fields}<div class="field"><label for="status">\u062D\u0627\u0644\u0629 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</label><select id="status" name="status">${(x.status === "recalled" ? [["recalled", "\u0645\u0633\u062D\u0648\u0628\u0629 \xB7 \u064A\u064F\u0644\u063A\u0649 \u0627\u0644\u0633\u062D\u0628 \u0645\u0646 \u0634\u0627\u0634\u0629 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A"]] : [
       ["active", "\u0645\u062A\u0627\u062D\u0629"],
-      ["held", "\u0645\u062D\u062C\u0648\u0632\u0629"],
-      ["recalled", "\u0645\u0633\u062D\u0648\u0628\u0629"]
-    ].map(([v, l]) => `<option value="${v}" ${x.status === v ? "selected" : ""}>${l}</option>`).join(
+      ["held", "\u0645\u062D\u062C\u0648\u0632\u0629"]
+    ]).map(([v, l]) => `<option value="${v}" ${x.status === v ? "selected" : ""}>${l}</option>`).join(
       ""
-    )}</select></div><div class="field"><label for="image">\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629</label><select id="image" name="image">${imgOptions.map(([v, l]) => `<option value="${v}" ${x.image === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></div><div class="checks"><label><input name="lasa" type="checkbox" ${x.lasa ? "checked" : ""}> LASA (\u0645\u062A\u0634\u0627\u0628\u0647\u0629)</label><label><input name="highAlert" type="checkbox" ${x.highAlert ? "checked" : ""}> High Alert</label><label><input name="approved" type="checkbox" ${x.approved ? "checked" : ""}> \u0627\u0639\u062A\u0645\u062F\u062A\u0647\u0627 \u0627\u0644\u0635\u064A\u062F\u0644\u064A\u0629</label></div><div class="form-error" id="form-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon("check")} \u062D\u0641\u0638 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</button>${editing ? '<button type="button" class="secondary" id="clear-edit">\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062A\u0639\u062F\u064A\u0644</button>' : ""}</div></form></div></details><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0627\u062A \u0627\u0644\u0645\u0633\u062C\u0644\u0629 <span class="tag">${d.stock.length}</span></h2><div class="table-wrap"><table><thead><tr><th>\u0627\u0644\u062F\u0648\u0627\u0621</th><th>\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</th><th>\u0627\u0644\u0635\u0644\u0627\u062D\u064A\u0629</th><th>\u0627\u0644\u0643\u0645\u064A\u0629</th><th>\u0627\u0644\u0645\u0644\u0635\u0642</th><th>\u0627\u0644\u062D\u0627\u0644\u0629</th><th></th></tr></thead><tbody>${d.stock.map((b) => `<tr><td>${esc(b.nameAr)} <small dir="ltr">${esc(b.strength)}</small></td><td dir="ltr">${esc(b.lot)}</td><td dir="ltr">${esc(b.expiry)}</td><td>${esc(b.quantity)}</td><td dir="ltr">${esc(b.code)}</td><td>${b.status === "active" ? "\u0645\u062A\u0627\u062D\u0629" : b.status === "held" ? "\u0645\u062D\u062C\u0648\u0632\u0629" : "\u0645\u0633\u062D\u0648\u0628\u0629"} ${b.approved ? "" : "\xB7 \u063A\u064A\u0631 \u0645\u0639\u062A\u0645\u062F\u0629"}</td><td><button data-edit="${esc(b.id)}">\u062A\u0639\u062F\u064A\u0644</button></td></tr>`).join("") || '<tr><td colspan="7">\u0644\u0627 \u062A\u0648\u062C\u062F \u062A\u0634\u063A\u064A\u0644\u0627\u062A</td></tr>'}</tbody></table></div></div></section><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">\u0622\u062E\u0631 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A</h2><div class="table-wrap"><table><thead><tr><th>\u0627\u0644\u0648\u0642\u062A</th><th>\u0627\u0644\u0639\u0645\u0644\u064A\u0629</th><th>\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 / \u0627\u0644\u0645\u0631\u062C\u0639</th><th>\u0627\u0644\u0645\u062A\u0628\u0642\u064A</th><th>\u0627\u0644\u0645\u0648\u0638\u0641 / \u0627\u0644\u0642\u0633\u0645</th></tr></thead><tbody>${d.audit.map((a) => `<tr><td dir="ltr">${esc(new Date(a.at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh" }))}</td><td>${esc({ DISPENSE: "\u0625\u062E\u0631\u0627\u062C \u0639\u0628\u0648\u0629", FEFO_BLOCK: "\u0645\u0646\u0639 FEFO", CHECK_1: "\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0623\u0648\u0644", CHECK_2: "\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u062B\u0627\u0646\u064A", BATCH_ADD: "\u0625\u0636\u0627\u0641\u0629", BATCH_UPDATE: "\u062A\u0639\u062F\u064A\u0644", RECEIVE: "\u0627\u0633\u062A\u0644\u0627\u0645 \u0645\u062E\u0632\u0648\u0646", STAFF_LOGIN: "\u062F\u062E\u0648\u0644 \u0645\u0648\u0638\u0641", STAFF_LOGOUT: "\u062E\u0631\u0648\u062C \u0645\u0648\u0638\u0641", STAFF_LOCKED: "\u0625\u064A\u0642\u0627\u0641 \u0628\u0637\u0627\u0642\u0629 \u0645\u0624\u0642\u062A\u0627\u064B", STAFF_ADD: "\u0625\u0636\u0627\u0641\u0629 \u0645\u0648\u0638\u0641", STAFF_UPDATE: "\u062A\u0639\u062F\u064A\u0644 \u0645\u0648\u0638\u0641", DEPARTMENT_ADD: "\u0625\u0636\u0627\u0641\u0629 \u0642\u0633\u0645", DEPARTMENT_UPDATE: "\u062A\u0639\u062F\u064A\u0644 \u0642\u0633\u0645" }[a.event] || a.event)}</td><td dir="ltr">${esc(a.lot || a.batchId || "")}</td><td>${esc(a.remaining ?? "\u2014")}</td><td>${esc(auditWho(a, d)) || "\u2014"}</td></tr>`).join("") || '<tr><td colspan="5">\u0644\u0627 \u062A\u0648\u062C\u062F \u0639\u0645\u0644\u064A\u0627\u062A</td></tr>'}</tbody></table></div></div></section>${staffSection(d)}${departmentSection(d)}</div>`;
+    )}</select></div><div class="field"><label for="image">\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629</label><select id="image" name="image">${imgOptions.map(([v, l]) => `<option value="${v}" ${x.image === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></div><div class="checks"><label><input name="lasa" type="checkbox" ${x.lasa ? "checked" : ""}> LASA (\u0645\u062A\u0634\u0627\u0628\u0647\u0629)</label><label><input name="highAlert" type="checkbox" ${x.highAlert ? "checked" : ""}> High Alert</label><label><input name="approved" type="checkbox" ${x.approved ? "checked" : ""}> \u0627\u0639\u062A\u0645\u062F\u062A\u0647\u0627 \u0627\u0644\u0635\u064A\u062F\u0644\u064A\u0629</label></div><div class="form-error" id="form-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon("check")} \u062D\u0641\u0638 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</button>${editing ? '<button type="button" class="secondary" id="clear-edit">\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062A\u0639\u062F\u064A\u0644</button>' : ""}</div></form></div></details><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0627\u062A \u0627\u0644\u0645\u0633\u062C\u0644\u0629 <span class="tag">${d.stock.length}</span></h2><div class="table-wrap"><table><thead><tr><th>\u0627\u0644\u062F\u0648\u0627\u0621</th><th>\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</th><th>\u0627\u0644\u0635\u0644\u0627\u062D\u064A\u0629</th><th>\u0627\u0644\u0643\u0645\u064A\u0629</th><th>\u0627\u0644\u0645\u0644\u0635\u0642</th><th>\u0627\u0644\u062D\u0627\u0644\u0629</th><th></th></tr></thead><tbody>${d.stock.map((b) => `<tr><td>${esc(b.nameAr)} <small dir="ltr">${esc(b.strength)}</small></td><td dir="ltr">${esc(b.lot)}</td><td dir="ltr">${esc(b.expiry)}</td><td>${esc(b.quantity)}</td><td dir="ltr">${esc(b.code)}</td><td>${b.status === "active" ? "\u0645\u062A\u0627\u062D\u0629" : b.status === "held" ? "\u0645\u062D\u062C\u0648\u0632\u0629" : "\u0645\u0633\u062D\u0648\u0628\u0629"} ${b.approved ? "" : "\xB7 \u063A\u064A\u0631 \u0645\u0639\u062A\u0645\u062F\u0629"}</td><td><button data-edit="${esc(b.id)}">\u062A\u0639\u062F\u064A\u0644</button></td></tr>`).join("") || '<tr><td colspan="7">\u0644\u0627 \u062A\u0648\u062C\u062F \u062A\u0634\u063A\u064A\u0644\u0627\u062A</td></tr>'}</tbody></table></div></div></section><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">\u0622\u062E\u0631 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A</h2><div class="table-wrap"><table><thead><tr><th>\u0627\u0644\u0648\u0642\u062A</th><th>\u0627\u0644\u0639\u0645\u0644\u064A\u0629</th><th>\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 / \u0627\u0644\u0645\u0631\u062C\u0639</th><th>\u0627\u0644\u0645\u062A\u0628\u0642\u064A</th><th>\u0627\u0644\u0645\u0648\u0638\u0641 / \u0627\u0644\u0642\u0633\u0645</th></tr></thead><tbody>${d.audit.map((a) => `<tr><td dir="ltr">${esc(new Date(a.at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh" }))}</td><td>${esc({ DISPENSE: "\u0625\u062E\u0631\u0627\u062C \u0639\u0628\u0648\u0629", FEFO_BLOCK: "\u0645\u0646\u0639 FEFO", CHECK_1: "\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0623\u0648\u0644", CHECK_2: "\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u062B\u0627\u0646\u064A", BATCH_ADD: "\u0625\u0636\u0627\u0641\u0629", BATCH_UPDATE: "\u062A\u0639\u062F\u064A\u0644", RECEIVE: "\u0627\u0633\u062A\u0644\u0627\u0645 \u0645\u062E\u0632\u0648\u0646", STAFF_LOGIN: "\u062F\u062E\u0648\u0644 \u0645\u0648\u0638\u0641", STAFF_LOGOUT: "\u062E\u0631\u0648\u062C \u0645\u0648\u0638\u0641", STAFF_LOCKED: "\u0625\u064A\u0642\u0627\u0641 \u0628\u0637\u0627\u0642\u0629 \u0645\u0624\u0642\u062A\u0627\u064B", STAFF_ADD: "\u0625\u0636\u0627\u0641\u0629 \u0645\u0648\u0638\u0641", STAFF_UPDATE: "\u062A\u0639\u062F\u064A\u0644 \u0645\u0648\u0638\u0641", DEPARTMENT_ADD: "\u0625\u0636\u0627\u0641\u0629 \u0642\u0633\u0645", DEPARTMENT_UPDATE: "\u062A\u0639\u062F\u064A\u0644 \u0642\u0633\u0645", RECALL: "\u0633\u062D\u0628 \u062A\u0634\u063A\u064A\u0644\u0629", RECALL_LIFT: "\u0625\u0644\u063A\u0627\u0621 \u0633\u062D\u0628", RECALL_BLOCK: "\u0645\u0646\u0639 \u0635\u0631\u0641 \u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u0633\u062D\u0648\u0628\u0629", STOCK_COUNT: "\u062A\u0639\u062F\u064A\u0644 \u0628\u0627\u0644\u062C\u0631\u062F", STOCKTAKE: "\u062C\u0631\u062F", PAR_SET: "\u062D\u062F \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0637\u0644\u0628" }[a.event] || a.event)}</td><td dir="ltr">${esc(a.lot || a.batchId || "")}</td><td>${esc(a.remaining ?? "\u2014")}</td><td>${esc(auditWho(a, d)) || "\u2014"}</td></tr>`).join("") || '<tr><td colspan="5">\u0644\u0627 \u062A\u0648\u062C\u062F \u0639\u0645\u0644\u064A\u0627\u062A</td></tr>'}</tbody></table></div></div></section>${staffSection(d)}${departmentSection(d)}</div>`;
     bindIntake();
     bindStaffAdmin(d);
     document.querySelector("#batch-form").onsubmit = async (e) => {
@@ -6487,6 +7552,9 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
   });
   if (!adminMode && !aboutMode && new URLSearchParams(location.search).get("kiosk") === "1")
     kioskState(true);
+  function operationsHref(tab = "") {
+    return (staticDemo ? "?demo=1&admin=1" : "?admin=1") + "&view=operations" + (tab ? "&tab=" + tab : "");
+  }
   function analyticsHref() {
     return staticDemo ? "?demo=1&admin=1&view=analytics" : "?admin=1&view=analytics";
   }
@@ -6508,6 +7576,19 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       app.setAttribute("aria-busy", "false");
     }
   }
+  function operationsPage() {
+    screen = "operations";
+    return mountOperations({
+      app,
+      api,
+      esc,
+      icon,
+      toast,
+      staticDemo,
+      place: info?.location || "MAIN",
+      onAuth: () => authForm("admin")
+    });
+  }
   function assetPage() {
     screen = "assets";
     return mountAssetLibrary({ app, api, esc, icon, staticDemo });
@@ -6522,7 +7603,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     if (staticDemo) {
       info = { authorized: true, mode: "demo", location: "MAIN" };
       setMode();
-      adminMode ? assetsMode ? assetPage() : analyticsMode ? analyticsPage() : adminPage() : ready();
+      adminMode ? assetsMode ? assetPage() : analyticsMode ? analyticsPage() : operationsMode ? operationsPage() : adminPage() : ready();
       awake();
       return;
     }
@@ -6533,6 +7614,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       else if (adminMode) {
         if (assetsMode) assetPage();
         else if (analyticsMode) analyticsPage();
+        else if (operationsMode) operationsPage();
         else adminPage();
       } else ready();
       awake();

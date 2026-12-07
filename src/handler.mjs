@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { processRequest } from '../public/engine.mjs';
 import { SafetyError } from '../public/core.mjs';
+import { reportPeriod } from '../public/inventory.mjs';
 import { equal, makeTokens } from './auth.mjs';
 import { serverPins } from './pin.mjs';
 import {
@@ -25,6 +26,11 @@ const ADMIN_ACTIONS = new Set([
   'receive',
   'staff-save',
   'department-save',
+  'par-save',
+  'recall',
+  'recall-lift',
+  'stocktake',
+  'report',
 ]);
 const ASSET_IMAGE_PATH = /^\/api\/asset-image\/\d{14}\/[a-f0-9]{64}$/;
 
@@ -167,7 +173,9 @@ export function createHandler({
     if (isAsset) return assetAction(req, res, action, p, admin);
 
     if (action === 'staff-login' || (action === 'check' && p.verifier)) permitPin(req, 'pin');
-    const result = await store.transact(s => processRequest(s, action, p, actor, pins));
+    // A report reads the audit events of its period, not only the latest ones.
+    const options = action === 'report' ? { auditPeriod: reportPeriod(p) } : undefined;
+    const result = await store.transact(s => processRequest(s, action, p, actor, pins), options);
     if ((action === 'scan' || action === 'intake-lookup') && result.batch) {
       // The reference image is optional: never fail the inventory result because of it.
       try {

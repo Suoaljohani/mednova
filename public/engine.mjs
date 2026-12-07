@@ -20,12 +20,23 @@ import {
   seedStaff,
   startOperator,
 } from './staff.mjs';
+import {
+  buildReport,
+  liftRecall,
+  lowStock,
+  recall,
+  savePar,
+  seedPar,
+  stockNote,
+  stocktake,
+} from './inventory.mjs';
 /** Empty state, or demo state with sample stock, staff and departments (needs `pins`). */
 export function newState(demo = false, pins = null) {
   return {
     stock: demo ? seedDemo() : [],
     staff: demo ? seedStaff(pins) : [],
     departments: demo ? seedDepartments() : [],
+    par: demo ? seedPar() : [],
     sessions: {},
     audit: [],
     serials: {},
@@ -234,6 +245,7 @@ export function processRequest(s, action, p, actor, pins = null) {
   const admin = actor.role === 'admin';
   s.staff ||= [];
   s.departments ||= [];
+  s.par ||= [];
   const record = (event, extra) => log(s, event, extra);
   if (action === 'status')
     return { mode: actor.demo ? 'demo' : 'live', authorized: true, location: actor.location };
@@ -244,7 +256,17 @@ export function processRequest(s, action, p, actor, pins = null) {
       audit: s.audit.slice(-100).reverse(),
       staff: s.staff.map(publicStaff),
       departments: s.departments,
+      par: s.par,
+      lowStock: lowStock(s),
     };
+  }
+  if (['par-save', 'recall', 'recall-lift', 'stocktake', 'report'].includes(action)) {
+    if (!admin) fail('AUTH', 'هذه العملية مخصصة للإدارة.');
+    if (action === 'par-save') return savePar(s, p, actor, record);
+    if (action === 'recall') return recall(s, p, actor, record);
+    if (action === 'recall-lift') return liftRecall(s, p, actor, record);
+    if (action === 'stocktake') return stocktake(s, p, actor, record);
+    return buildReport(s, p);
   }
   if (action === 'intake-lookup') {
     if (!admin) fail('AUTH', 'الإدخال مخصص للإدارة.');
@@ -267,6 +289,16 @@ export function processRequest(s, action, p, actor, pins = null) {
     let x = validateBatch(p, actor.demo);
     let old = p.id ? s.stock.find(b => b.id === p.id) : null;
     if (p.id && !old) fail('UNKNOWN', 'التشغيلة غير موجودة.');
+    // A recall is started and ended only through the recall actions, which keep its reason.
+    if ((old?.status === 'recalled') !== (x.status === 'recalled'))
+      fail(
+        'RECALLED',
+        old?.status === 'recalled'
+          ? 'التشغيلة مسحوبة. ألغِ السحب من شاشة العمليات أولاً.'
+          : 'لسحب تشغيلة استخدم شاشة العمليات واكتب السبب.',
+      );
+    if (old?.recall) x.recall = old.recall;
+    if (old?.recallLifted) x.recallLifted = old.recallLifted;
     if (old && old.productId !== x.productId)
       fail('INVALID', 'لا يمكن تغيير معرف الصنف لتشغيلة موجودة.');
     if (
@@ -317,7 +349,24 @@ export function processRequest(s, action, p, actor, pins = null) {
     ? requireOperator(s, p, actor)
     : null;
   if (action === 'scan') {
-    const v = evaluate(s.stock, p.raw, actor.location);
+    let v;
+    try {
+      v = evaluate(s.stock, p.raw, actor.location);
+    } catch (e) {
+      if (e.code === 'RECALLED') {
+        log(s, 'RECALL_BLOCK', {
+          actor: actor.id,
+          staffId: operator.id,
+          staffName: operator.name,
+          batchId: e.batch.id,
+          name: e.batch.nameAr,
+          lot: e.batch.lot,
+        });
+        delete e.batch;
+        e.persist = true;
+      }
+      throw e;
+    }
     if (v.serial && s.serials[v.batch.gtin + '|' + v.serial])
       fail('DUPLICATE', 'سبق تسجيل صرف هذه العبوة المتسلسلة.');
     if (v.earlier) {
@@ -401,6 +450,8 @@ export function processRequest(s, action, p, actor, pins = null) {
       department: department.name,
       operator: operator.name,
       verifier: verifier?.name || null,
+      // Present when this product is now at or below its reorder level here.
+      low: stockNote(s, b.productId, b.location),
       at: new Date().toISOString(),
     };
     if (v.serial) s.serials[b.gtin + '|' + v.serial] = receipt.receipt;
@@ -408,6 +459,8 @@ export function processRequest(s, action, p, actor, pins = null) {
     log(s, 'DISPENSE', {
       actor: actor.id,
       batchId: b.id,
+      productId: b.productId,
+      name: b.nameAr,
       lot: b.lot,
       quantity: 1,
       remaining: b.quantity,

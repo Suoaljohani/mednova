@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cueFor, createSound, TONES, toneSeconds } from '../public/sound.mjs';
+import { cueFor, createSound, packs, TONES, toneSeconds } from '../public/sound.mjs';
 
 const d10 = { nameAr: 'ديكستروز 10%', name: 'Dextrose 10%', lasa: true, highAlert: true };
 const ns = { nameAr: 'كلوريد الصوديوم 0.9%', name: 'Sodium Chloride 0.9%' };
@@ -24,6 +24,17 @@ test('cues: name for a normal pack, caution for high-alert, stop for FEFO and er
   assert.equal(cueFor('stopped', { message: 'التشغيلة منتهية.' }).ar, 'توقف. التشغيلة منتهية.');
   assert.equal(cueFor('dispensed', { department: 'الطوارئ' }).ar, 'تم تسجيل الإخراج إلى الطوارئ.');
   assert.equal(cueFor('dispensed', {}).tone, 'success');
+  assert.equal(
+    cueFor('dispensed', { department: 'الطوارئ', low: { available: 3, min: 5 } }).ar,
+    'تم تسجيل الإخراج إلى الطوارئ. تنبيه: الرصيد منخفض، المتبقي 3 عبوات.',
+  );
+  assert.deepEqual([0, 1, 2, 7, 11].map(packs), [
+    'لا توجد عبوات',
+    'عبوة واحدة',
+    'عبوتان',
+    '7 عبوات',
+    '11 عبوة',
+  ]);
   assert.equal(cueFor('verify-needed').tone, 'attention');
   assert.equal(cueFor('nonsense'), null);
 });

@@ -45,7 +45,8 @@ test('FEFO blocks newer batch and points to earlier one', () => {
 test('reject expired, recalled, unapproved, empty, unknown', () => {
   for (let [k, v, code] of [
     ['expiry', '2000-01-01', 'EXPIRED'],
-    ['status', 'recalled', 'BLOCKED'],
+    ['status', 'recalled', 'RECALLED'],
+    ['status', 'held', 'BLOCKED'],
     ['approved', false, 'UNAPPROVED'],
     ['quantity', 0, 'EMPTY'],
   ]) {

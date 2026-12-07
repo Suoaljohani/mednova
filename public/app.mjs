@@ -2,8 +2,9 @@ import { SafetyError, today } from './core.mjs';
 import { newState, processRequest } from './engine.mjs';
 import { inventoryAnalytics } from './analytics.mjs';
 import { mountAssetLibrary } from './asset-library.mjs';
+import { mountOperations } from './operations.mjs';
 import { ROLES } from './staff.mjs';
-import { createSound, SOUND_LABELS } from './sound.mjs';
+import { createSound, packs, SOUND_LABELS } from './sound.mjs';
 const app = document.querySelector('#app'),
   banner = document.querySelector('#banner'),
   modeEl = document.querySelector('#mode'),
@@ -11,7 +12,8 @@ const app = document.querySelector('#app'),
 const view = new URLSearchParams(location.search).get('view'),
   aboutMode = view === 'about' && !adminMode,
   analyticsMode = view === 'analytics' && adminMode,
-  assetsMode = view === 'assets' && adminMode;
+  assetsMode = view === 'assets' && adminMode,
+  operationsMode = view === 'operations' && adminMode;
 // The standalone preview inlines images; the served app uses the relative path as is.
 const assetSrc = path => globalThis.MEDNOVA_PREVIEW_ASSETS?.[path] ?? path;
 // Hide reference images that fail to load. Inline onerror= handlers are blocked by the CSP.
@@ -381,7 +383,7 @@ function showResult() {
 function message(title, msg, kind = 'error', receipt = null) {
   screen = kind;
   render(
-    `<div class="message-icon ${kind === 'error' ? 'red' : ''}">${icon(kind === 'error' ? 'alert' : 'check')}</div>${statusStrip(kind === 'error' ? 'stop' : 'success', kind === 'error' ? 'موقوف · لم يُسجَّل أي إخراج' : 'تم تسجيل الإخراج')}<h1>${esc(title)}</h1><p>${esc(msg)}</p>${receipt ? `<p class="fine">المتبقي: ${esc(receipt.remaining)} عبوة · ${esc(receipt.lot)}</p>${receipt.department ? `<p class="receipt-who">القسم: <b>${esc(receipt.department)}</b> · المشغّل: <b>${esc(receipt.operator)}</b>${receipt.verifier ? ` · المراجع: <b>${esc(receipt.verifier)}</b>` : ''}</p>` : ''}` : ''}<div class="actions"><button id="next" class="primary">${icon('scan')} المسح التالي</button></div>`,
+    `<div class="message-icon ${kind === 'error' ? 'red' : ''}">${icon(kind === 'error' ? 'alert' : 'check')}</div>${statusStrip(kind === 'error' ? 'stop' : 'success', kind === 'error' ? 'موقوف · لم يُسجَّل أي إخراج' : 'تم تسجيل الإخراج')}<h1>${esc(title)}</h1><p>${esc(msg)}</p>${receipt ? `<p class="fine">المتبقي: ${esc(receipt.remaining)} عبوة · ${esc(receipt.lot)}</p>${receipt.department ? `<p class="receipt-who">القسم: <b>${esc(receipt.department)}</b> · المشغّل: <b>${esc(receipt.operator)}</b>${receipt.verifier ? ` · المراجع: <b>${esc(receipt.verifier)}</b>` : ''}</p>` : ''}${receipt.low ? `<p class="low-note" role="status">${icon('alert')} الرصيد منخفض: المتاح ${esc(packs(receipt.low.available))} · حد إعادة الطلب ${esc(receipt.low.min)}. أبلغ الصيدلية.</p>` : ''}` : ''}<div class="actions"><button id="next" class="primary">${icon('scan')} المسح التالي</button></div>`,
     'message-stage',
     '',
     kind === 'error' ? 'stop' : 'success',
@@ -910,15 +912,18 @@ async function adminPage() {
         `<div class="field"><label for="${k}">${l}</label><input id="${k}" name="${k}" type="${t}" ${k === 'gtin' ? '' : 'required'} ${t === 'number' ? 'min="0" max="1000000" step="1"' : ''} value="${esc(x[k] ?? '')}"></div>`,
     )
     .join('');
-  app.innerHTML = `<div class="admin"><div class="admin-head"><div><span class="eyebrow">INVENTORY CONTROL</span><h1>إدارة المخزون</h1></div><div class="admin-actions"><a class="secondary" href="?admin=1&view=assets">${icon('box')} مكتبة الصور</a><a class="secondary analytics-link" href="${analyticsHref()}">${icon('box')} التحليلات</a><a class="secondary" href="${staticDemo ? '?demo=1' : './'}">${icon('arrow')} محطة المسح</a>${staticDemo ? '' : '<button id="logout" class="secondary">خروج</button>'}</div></div><section class="stage intake-stage"><div class="stage-inner"><div class="intake-top"><div><span class="eyebrow">SMART INTAKE / GS1</span><h2>استلام الأدوية بالباركود</h2><p class="notice">امسح العبوة أولاً. سيسترجع النظام بيانات الصنف والتشغيلة ويطلب الناقص فقط.</p></div><span class="picon">${icon('scan')}</span></div><form class="manual intake-scan" id="intake-scan"><span class="picon">${icon('scan')}</span><input id="intake-raw" name="raw" aria-label="باركود الاستلام" placeholder="GTIN / GS1 DataMatrix / MN-" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" inputmode="text"><button type="submit">قراءة</button></form><div class="intake-status" id="intake-status" role="status"><span class="dot"></span> جاهز للمسح • قارئ USB / Bluetooth</div><div id="intake-result"></div></div></section><details class="stage manual-admin" ${editing ? 'open' : ''}><summary>الإدخال اليدوي / تعديل تشغيلة</summary><div class="stage-inner"><h2 style="margin:0 0 12px">${editing ? 'تحديث تشغيلة' : 'إضافة تشغيلة'}</h2><p class="notice">تسجيل الاسم والتركيز والشكل والتشغيلة والصلاحية بدقة. لا يعتمد تصنيف الخطورة أو الصور إلا المسؤول الصيدلي.</p><form id="batch-form"><div class="fields">${fields}<div class="field"><label for="status">حالة التشغيلة</label><select id="status" name="status">${[
-    ['active', 'متاحة'],
-    ['held', 'محجوزة'],
-    ['recalled', 'مسحوبة'],
-  ]
+  app.innerHTML = `<div class="admin"><div class="admin-head"><div><span class="eyebrow">INVENTORY CONTROL</span><h1>إدارة المخزون</h1></div><div class="admin-actions"><a class="secondary" href="?admin=1&view=assets">${icon('box')} مكتبة الصور</a><a class="secondary" href="${operationsHref()}">${icon('check')} الجرد والسحب والتقارير</a><a class="secondary analytics-link" href="${analyticsHref()}">${icon('box')} التحليلات</a><a class="secondary" href="${staticDemo ? '?demo=1' : './'}">${icon('arrow')} محطة المسح</a>${staticDemo ? '' : '<button id="logout" class="secondary">خروج</button>'}</div></div>${d.lowStock?.length ? `<div class="ops-alert" role="status">${icon('alert')} عند حد إعادة الطلب أو أقل: ${d.lowStock.map(x => `${esc(x.nameAr)} (${esc(x.available)}/${esc(x.min)})`).join('، ')} · <a href="${operationsHref('par')}">عرض</a></div>` : ''}<section class="stage intake-stage"><div class="stage-inner"><div class="intake-top"><div><span class="eyebrow">SMART INTAKE / GS1</span><h2>استلام الأدوية بالباركود</h2><p class="notice">امسح العبوة أولاً. سيسترجع النظام بيانات الصنف والتشغيلة ويطلب الناقص فقط.</p></div><span class="picon">${icon('scan')}</span></div><form class="manual intake-scan" id="intake-scan"><span class="picon">${icon('scan')}</span><input id="intake-raw" name="raw" aria-label="باركود الاستلام" placeholder="GTIN / GS1 DataMatrix / MN-" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" inputmode="text"><button type="submit">قراءة</button></form><div class="intake-status" id="intake-status" role="status"><span class="dot"></span> جاهز للمسح • قارئ USB / Bluetooth</div><div id="intake-result"></div></div></section><details class="stage manual-admin" ${editing ? 'open' : ''}><summary>الإدخال اليدوي / تعديل تشغيلة</summary><div class="stage-inner"><h2 style="margin:0 0 12px">${editing ? 'تحديث تشغيلة' : 'إضافة تشغيلة'}</h2><p class="notice">تسجيل الاسم والتركيز والشكل والتشغيلة والصلاحية بدقة. لا يعتمد تصنيف الخطورة أو الصور إلا المسؤول الصيدلي.</p><form id="batch-form"><div class="fields">${fields}<div class="field"><label for="status">حالة التشغيلة</label><select id="status" name="status">${(x.status ===
+  'recalled'
+    ? [['recalled', 'مسحوبة · يُلغى السحب من شاشة العمليات']]
+    : [
+        ['active', 'متاحة'],
+        ['held', 'محجوزة'],
+      ]
+  )
     .map(([v, l]) => `<option value="${v}" ${x.status === v ? 'selected' : ''}>${l}</option>`)
     .join(
       '',
-    )}</select></div><div class="field"><label for="image">صورة مرجعية</label><select id="image" name="image">${imgOptions.map(([v, l]) => `<option value="${v}" ${x.image === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div><div class="checks"><label><input name="lasa" type="checkbox" ${x.lasa ? 'checked' : ''}> LASA (متشابهة)</label><label><input name="highAlert" type="checkbox" ${x.highAlert ? 'checked' : ''}> High Alert</label><label><input name="approved" type="checkbox" ${x.approved ? 'checked' : ''}> اعتمدتها الصيدلية</label></div><div class="form-error" id="form-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon('check')} حفظ التشغيلة</button>${editing ? '<button type="button" class="secondary" id="clear-edit">إلغاء التعديل</button>' : ''}</div></form></div></details><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">التشغيلات المسجلة <span class="tag">${d.stock.length}</span></h2><div class="table-wrap"><table><thead><tr><th>الدواء</th><th>التشغيلة</th><th>الصلاحية</th><th>الكمية</th><th>الملصق</th><th>الحالة</th><th></th></tr></thead><tbody>${d.stock.map(b => `<tr><td>${esc(b.nameAr)} <small dir="ltr">${esc(b.strength)}</small></td><td dir="ltr">${esc(b.lot)}</td><td dir="ltr">${esc(b.expiry)}</td><td>${esc(b.quantity)}</td><td dir="ltr">${esc(b.code)}</td><td>${b.status === 'active' ? 'متاحة' : b.status === 'held' ? 'محجوزة' : 'مسحوبة'} ${b.approved ? '' : '· غير معتمدة'}</td><td><button data-edit="${esc(b.id)}">تعديل</button></td></tr>`).join('') || '<tr><td colspan="7">لا توجد تشغيلات</td></tr>'}</tbody></table></div></div></section><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">آخر العمليات</h2><div class="table-wrap"><table><thead><tr><th>الوقت</th><th>العملية</th><th>التشغيلة / المرجع</th><th>المتبقي</th><th>الموظف / القسم</th></tr></thead><tbody>${d.audit.map(a => `<tr><td dir="ltr">${esc(new Date(a.at).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh' }))}</td><td>${esc({ DISPENSE: 'إخراج عبوة', FEFO_BLOCK: 'منع FEFO', CHECK_1: 'التحقق الأول', CHECK_2: 'التحقق الثاني', BATCH_ADD: 'إضافة', BATCH_UPDATE: 'تعديل', RECEIVE: 'استلام مخزون', STAFF_LOGIN: 'دخول موظف', STAFF_LOGOUT: 'خروج موظف', STAFF_LOCKED: 'إيقاف بطاقة مؤقتاً', STAFF_ADD: 'إضافة موظف', STAFF_UPDATE: 'تعديل موظف', DEPARTMENT_ADD: 'إضافة قسم', DEPARTMENT_UPDATE: 'تعديل قسم' }[a.event] || a.event)}</td><td dir="ltr">${esc(a.lot || a.batchId || '')}</td><td>${esc(a.remaining ?? '—')}</td><td>${esc(auditWho(a, d)) || '—'}</td></tr>`).join('') || '<tr><td colspan="5">لا توجد عمليات</td></tr>'}</tbody></table></div></div></section>${staffSection(d)}${departmentSection(d)}</div>`;
+    )}</select></div><div class="field"><label for="image">صورة مرجعية</label><select id="image" name="image">${imgOptions.map(([v, l]) => `<option value="${v}" ${x.image === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div><div class="checks"><label><input name="lasa" type="checkbox" ${x.lasa ? 'checked' : ''}> LASA (متشابهة)</label><label><input name="highAlert" type="checkbox" ${x.highAlert ? 'checked' : ''}> High Alert</label><label><input name="approved" type="checkbox" ${x.approved ? 'checked' : ''}> اعتمدتها الصيدلية</label></div><div class="form-error" id="form-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon('check')} حفظ التشغيلة</button>${editing ? '<button type="button" class="secondary" id="clear-edit">إلغاء التعديل</button>' : ''}</div></form></div></details><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">التشغيلات المسجلة <span class="tag">${d.stock.length}</span></h2><div class="table-wrap"><table><thead><tr><th>الدواء</th><th>التشغيلة</th><th>الصلاحية</th><th>الكمية</th><th>الملصق</th><th>الحالة</th><th></th></tr></thead><tbody>${d.stock.map(b => `<tr><td>${esc(b.nameAr)} <small dir="ltr">${esc(b.strength)}</small></td><td dir="ltr">${esc(b.lot)}</td><td dir="ltr">${esc(b.expiry)}</td><td>${esc(b.quantity)}</td><td dir="ltr">${esc(b.code)}</td><td>${b.status === 'active' ? 'متاحة' : b.status === 'held' ? 'محجوزة' : 'مسحوبة'} ${b.approved ? '' : '· غير معتمدة'}</td><td><button data-edit="${esc(b.id)}">تعديل</button></td></tr>`).join('') || '<tr><td colspan="7">لا توجد تشغيلات</td></tr>'}</tbody></table></div></div></section><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">آخر العمليات</h2><div class="table-wrap"><table><thead><tr><th>الوقت</th><th>العملية</th><th>التشغيلة / المرجع</th><th>المتبقي</th><th>الموظف / القسم</th></tr></thead><tbody>${d.audit.map(a => `<tr><td dir="ltr">${esc(new Date(a.at).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh' }))}</td><td>${esc({ DISPENSE: 'إخراج عبوة', FEFO_BLOCK: 'منع FEFO', CHECK_1: 'التحقق الأول', CHECK_2: 'التحقق الثاني', BATCH_ADD: 'إضافة', BATCH_UPDATE: 'تعديل', RECEIVE: 'استلام مخزون', STAFF_LOGIN: 'دخول موظف', STAFF_LOGOUT: 'خروج موظف', STAFF_LOCKED: 'إيقاف بطاقة مؤقتاً', STAFF_ADD: 'إضافة موظف', STAFF_UPDATE: 'تعديل موظف', DEPARTMENT_ADD: 'إضافة قسم', DEPARTMENT_UPDATE: 'تعديل قسم', RECALL: 'سحب تشغيلة', RECALL_LIFT: 'إلغاء سحب', RECALL_BLOCK: 'منع صرف تشغيلة مسحوبة', STOCK_COUNT: 'تعديل بالجرد', STOCKTAKE: 'جرد', PAR_SET: 'حد إعادة الطلب' }[a.event] || a.event)}</td><td dir="ltr">${esc(a.lot || a.batchId || '')}</td><td>${esc(a.remaining ?? '—')}</td><td>${esc(auditWho(a, d)) || '—'}</td></tr>`).join('') || '<tr><td colspan="5">لا توجد عمليات</td></tr>'}</tbody></table></div></div></section>${staffSection(d)}${departmentSection(d)}</div>`;
   bindIntake();
   bindStaffAdmin(d);
   document.querySelector('#batch-form').onsubmit = async e => {
@@ -1124,6 +1129,11 @@ document.addEventListener('fullscreenchange', () => {
 });
 if (!adminMode && !aboutMode && new URLSearchParams(location.search).get('kiosk') === '1')
   kioskState(true);
+function operationsHref(tab = '') {
+  return (
+    (staticDemo ? '?demo=1&admin=1' : '?admin=1') + '&view=operations' + (tab ? '&tab=' + tab : '')
+  );
+}
 function analyticsHref() {
   return staticDemo ? '?demo=1&admin=1&view=analytics' : '?admin=1&view=analytics';
 }
@@ -1149,6 +1159,19 @@ async function analyticsPage() {
   }
 }
 
+function operationsPage() {
+  screen = 'operations';
+  return mountOperations({
+    app,
+    api,
+    esc,
+    icon,
+    toast,
+    staticDemo,
+    place: info?.location || 'MAIN',
+    onAuth: () => authForm('admin'),
+  });
+}
 function assetPage() {
   screen = 'assets';
   return mountAssetLibrary({ app, api, esc, icon, staticDemo });
@@ -1168,7 +1191,9 @@ async function init() {
         ? assetPage()
         : analyticsMode
           ? analyticsPage()
-          : adminPage()
+          : operationsMode
+            ? operationsPage()
+            : adminPage()
       : ready();
     awake();
     return;
@@ -1180,6 +1205,7 @@ async function init() {
     else if (adminMode) {
       if (assetsMode) assetPage();
       else if (analyticsMode) analyticsPage();
+      else if (operationsMode) operationsPage();
       else adminPage();
     } else ready();
     awake();

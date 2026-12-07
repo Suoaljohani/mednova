@@ -117,7 +117,17 @@ export function evaluate(stock, raw, location = 'MAIN', date = today()) {
   if (candidates.length !== 1) fail('AMBIGUOUS', 'تعذر مطابقة تشغيلة واحدة بدقة. راجع الصيدلية.');
   const b = candidates[0];
   if (!b.approved) fail('UNAPPROVED', 'هذا الصنف لم يعتمد بعد من الصيدلية.');
-  if (b.status !== 'active') fail('BLOCKED', 'التشغيلة محجوزة أو مسحوبة؛ لا تستخدمها.');
+  if (b.status === 'recalled') {
+    // Carries the batch so the station can log the attempted use of recalled stock.
+    const e = new SafetyError(
+      'RECALLED',
+      'هذه التشغيلة مسحوبة (Recall). لا تستخدمها وأعدها إلى الصيدلية.' +
+        (b.recall?.reason ? ' السبب: ' + b.recall.reason : ''),
+    );
+    e.batch = b;
+    throw e;
+  }
+  if (b.status !== 'active') fail('BLOCKED', 'التشغيلة محجوزة؛ لا تستخدمها وراجع الصيدلية.');
   if (b.expiry < date) fail('EXPIRED', 'التشغيلة منتهية الصلاحية؛ لا تستخدمها.');
   if (b.quantity <= 0) fail('EMPTY', 'لا يوجد رصيد متاح لهذه التشغيلة.');
   const earlier =
