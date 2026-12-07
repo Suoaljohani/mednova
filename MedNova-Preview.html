@@ -3868,6 +3868,180 @@ body.kiosk-mode footer .version {
   }
 }
 </style>
+    <style>
+/* Staff identity: operator bar, sign-in, independent verifier, receiving department. */
+
+.operator-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid #fff;
+  border-radius: 18px;
+  background: #ffffffc4;
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  color: var(--ink);
+}
+.operator-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.operator-who svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.operator-who > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.operator-who b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.operator-who small {
+  color: var(--muted);
+}
+.operator-bar .secondary {
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.signin-form {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 420px);
+  margin: 26px 0 8px;
+}
+.signin-form input,
+.verifier-fields input {
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  padding: 12px 14px;
+  background: #fff;
+}
+.signin-form .primary {
+  margin-top: 4px;
+}
+.signin-form .form-error:empty {
+  display: none;
+}
+
+.verifier-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 14px 0 10px;
+}
+.verifier-fields label {
+  color: inherit;
+}
+.demo-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+.demo-inline button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #eab9c3;
+  border-radius: 10px;
+  background: #fff;
+  color: #85172c;
+  font-weight: 700;
+}
+
+.alert.verified {
+  background: var(--mint);
+  border-color: #b9dcdc;
+  color: #0d5a60;
+}
+/* FEFO is a hard stop, not advice: mark it with a solid edge. */
+.alert.blocked {
+  border-inline-start: 5px solid #b85d00;
+}
+
+.department-field {
+  margin: 14px 0 4px;
+}
+.department-field label {
+  font-size: 13px;
+  color: var(--ink);
+}
+.department-field select {
+  font-size: 17px;
+  font-weight: 700;
+  padding: 12px 14px;
+  background: #fff;
+  border-color: #c7d8e3;
+}
+
+.receipt-who {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.receipt-who b {
+  color: var(--ink);
+}
+
+.admin-form {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.admin-form h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+.admin-form .form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.inline-form .field {
+  flex: 1 1 220px;
+}
+.inline-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  font-size: 13px;
+}
+.inline-form .form-error {
+  flex-basis: 100%;
+}
+
+@media (max-width: 640px) {
+  .operator-bar {
+    font-size: 13px;
+  }
+  .operator-who small {
+    display: none;
+  }
+}
+</style>
   </head>
   <body>
     <svg xmlns="http://www.w3.org/2000/svg" style="display: none" aria-hidden="true">
@@ -3950,7 +4124,7 @@ body.kiosk-mode footer .version {
     <footer>
       <span dir="ltr">MEDNOVA <b> / </b> MEDICATION SAFETY</span
       ><span id="footer-status">نظام مساند للتحقق • لا يغني عن إجراءات السلامة المعتمدة</span
-      ><span dir="ltr" class="version">MEDNOVA / 02.2</span>
+      ><span dir="ltr" class="version">MEDNOVA / 02.3</span>
     </footer>
     <script>
 window.MEDNOVA_STATIC_DEMO = true;
@@ -3972,6 +4146,10 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     month: "2-digit",
     day: "2-digit"
   }).format(/* @__PURE__ */ new Date());
+  var newId = () => globalThis.crypto.randomUUID?.() || "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const v = globalThis.crypto.getRandomValues(new Uint8Array(1))[0] & 15;
+    return (c === "x" ? v : v & 3 | 8).toString(16);
+  });
   var clean = (s) => String(s ?? "").trim();
   var normalizeGTIN = (s) => {
     s = clean(s);
@@ -4167,21 +4345,21 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       ]
     ];
     let out = [];
-    for (let [id2, name, nameAr, strength, form, img, lasa, highAlert] of items) {
+    for (let [id, name, nameAr, strength, form, img, lasa, highAlert] of items) {
       let add = (suffix, days, quantity) => out.push({
-        id: id2 + "-" + suffix,
-        productId: id2,
+        id: id + "-" + suffix,
+        productId: id,
         name,
         nameAr,
         strength,
         form,
         gtin: null,
         lot: "DEMO-" + suffix,
-        code: "DEMO-" + id2 + "-" + suffix,
+        code: "DEMO-" + id + "-" + suffix,
         expiry: future(days),
         quantity,
         location: "MAIN",
-        shelf: "\u0631\u0641 \u0627\u0644\u0645\u062D\u0627\u0644\u064A\u0644 \xB7 " + (id2 === "PARA" ? "B2" : "A1"),
+        shelf: "\u0631\u0641 \u0627\u0644\u0645\u062D\u0627\u0644\u064A\u0644 \xB7 " + (id === "PARA" ? "B2" : "A1"),
         lasa,
         highAlert,
         approved: true,
@@ -4189,21 +4367,205 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         image: "assets/" + img + ".webp"
       });
       add("A", 65, 8);
-      if (id2 === "D5") add("B", 240, 12);
+      if (id === "D5") add("B", 240, 12);
     }
     return out;
   }
 
-  // public/engine.mjs
-  var id = () => globalThis.crypto.randomUUID?.() || "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const v = globalThis.crypto.getRandomValues(new Uint8Array(1))[0] & 15;
-    return (c === "x" ? v : v & 3 | 8).toString(16);
+  // public/staff.mjs
+  var ROLES = {
+    pharmacist: "\u0635\u064A\u062F\u0644\u064A",
+    nurse: "\u062A\u0645\u0631\u064A\u0636",
+    technician: "\u0641\u0646\u064A \u0635\u064A\u062F\u0644\u064A\u0629",
+    physician: "\u0637\u0628\u064A\u0628"
+  };
+  var OPERATOR_IDLE_MS = 10 * 6e4;
+  var MAX_PIN_FAILURES = 5;
+  var LOCK_MS = 15 * 6e4;
+  var BADGE = /^[A-Z0-9][A-Z0-9-]{3,39}$/;
+  function failAndKeep(code, message2) {
+    const e = new SafetyError(code, message2);
+    e.persist = true;
+    throw e;
+  }
+  var normalizeBadge = (raw) => clean(raw).toUpperCase();
+  function validPin(pin) {
+    const p = String(pin ?? "");
+    if (!/^\d{4,8}$/.test(p)) return false;
+    if (/^(\d)\1+$/.test(p)) return false;
+    const steps = new Set([...p].slice(1).map((d, i) => (Number(d) - Number(p[i]) + 10) % 10));
+    return !(steps.size === 1 && (steps.has(1) || steps.has(9)));
+  }
+  var publicStaff = (x) => ({
+    id: x.id,
+    name: x.name,
+    role: x.role,
+    roleLabel: ROLES[x.role],
+    badge: x.badge,
+    canVerify: x.canVerify,
+    active: x.active,
+    locked: x.lockedUntil > Date.now()
   });
-  function newState(demo = false) {
-    return { stock: demo ? seedDemo() : [], sessions: {}, audit: [], serials: {} };
+  var activeDepartments = (s) => s.departments.filter((d) => d.active).map(({ id, name }) => ({ id, name }));
+  function seedStaff(pins) {
+    if (!pins?.hashPin) throw new Error("PIN hashing is required to seed demo staff.");
+    return [
+      ["DEMO-NURSE", "\u0645\u0645\u0631\u0636\u0629 \u062A\u062C\u0631\u064A\u0628\u064A\u0629", "nurse", true, "2468"],
+      ["DEMO-PHARM", "\u0635\u064A\u062F\u0644\u064A \u062A\u062C\u0631\u064A\u0628\u064A", "pharmacist", true, "1357"],
+      ["DEMO-TECH", "\u0641\u0646\u064A \u0635\u064A\u062F\u0644\u064A\u0629 \u062A\u062C\u0631\u064A\u0628\u064A", "technician", false, "9024"]
+    ].map(([id, name, role, canVerify, pin]) => ({
+      id,
+      name,
+      role,
+      canVerify,
+      badge: "MNS-" + id,
+      pinHash: pins.hashPin(pin),
+      active: true,
+      failed: 0,
+      lockedUntil: 0
+    }));
+  }
+  var seedDepartments = () => [
+    ["ER", "\u0627\u0644\u0637\u0648\u0627\u0631\u0626"],
+    ["ICU", "\u0627\u0644\u0639\u0646\u0627\u064A\u0629 \u0627\u0644\u0645\u0631\u0643\u0632\u0629"],
+    ["MED", "\u0627\u0644\u0628\u0627\u0637\u0646\u0629"],
+    ["SURG", "\u0627\u0644\u062C\u0631\u0627\u062D\u0629"]
+  ].map(([id, name]) => ({ id, name, active: true }));
+  function authenticate(s, badge, pin, pins, log2) {
+    const staff = s.staff.find((x) => x.badge === normalizeBadge(badge));
+    if (!staff || !staff.active) fail("AUTH", "\u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0645\u0648\u0638\u0641 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641\u0629 \u0623\u0648 \u063A\u064A\u0631 \u0645\u0641\u0639\u0651\u0644\u0629.");
+    const now = Date.now();
+    if (staff.lockedUntil > now)
+      fail("LOCKED", "\u062A\u0645 \u0625\u064A\u0642\u0627\u0641 \u0627\u0644\u0628\u0637\u0627\u0642\u0629 \u0645\u0624\u0642\u062A\u0627\u064B \u0628\u0639\u062F \u0645\u062D\u0627\u0648\u0644\u0627\u062A \u062E\u0627\u0637\u0626\u0629. \u062D\u0627\u0648\u0644 \u0644\u0627\u062D\u0642\u0627\u064B \u0623\u0648 \u0631\u0627\u062C\u0639 \u0627\u0644\u0625\u062F\u0627\u0631\u0629.");
+    if (!pins?.verifyPin || !pins.verifyPin(String(pin ?? ""), staff.pinHash)) {
+      staff.failed = (staff.failed || 0) + 1;
+      if (staff.failed >= MAX_PIN_FAILURES) {
+        staff.failed = 0;
+        staff.lockedUntil = now + LOCK_MS;
+        log2("STAFF_LOCKED", { staffId: staff.id });
+        failAndKeep(
+          "LOCKED",
+          "\u062A\u0645 \u0625\u064A\u0642\u0627\u0641 \u0627\u0644\u0628\u0637\u0627\u0642\u0629 \u0645\u0624\u0642\u062A\u0627\u064B \u0628\u0639\u062F \u0645\u062D\u0627\u0648\u0644\u0627\u062A \u062E\u0627\u0637\u0626\u0629. \u062D\u0627\u0648\u0644 \u0644\u0627\u062D\u0642\u0627\u064B \u0623\u0648 \u0631\u0627\u062C\u0639 \u0627\u0644\u0625\u062F\u0627\u0631\u0629."
+        );
+      }
+      failAndKeep("PIN", "\u0627\u0644\u0631\u0645\u0632 \u0627\u0644\u0633\u0631\u064A \u063A\u064A\u0631 \u0635\u062D\u064A\u062D.");
+    }
+    staff.failed = 0;
+    staff.lockedUntil = 0;
+    return staff;
+  }
+  function startOperator(s, p, actor, pins, log2) {
+    const staff = authenticate(s, p.badge, p.pin, pins, log2);
+    for (const [k, x] of Object.entries(s.sessions))
+      if (x.kind === "operator" && x.actor === actor.id) delete s.sessions[k];
+    const token = newId();
+    s.sessions[token] = {
+      kind: "operator",
+      actor: actor.id,
+      location: actor.location,
+      staffId: staff.id,
+      started: (/* @__PURE__ */ new Date()).toISOString(),
+      until: Date.now() + OPERATOR_IDLE_MS,
+      completed: null
+    };
+    log2("STAFF_LOGIN", { actor: actor.id, staffId: staff.id });
+    return {
+      operator: token,
+      staff: publicStaff(staff),
+      idleMinutes: OPERATOR_IDLE_MS / 6e4,
+      departments: activeDepartments(s)
+    };
+  }
+  function requireOperator(s, p, actor) {
+    const x = s.sessions[clean(p.operator)];
+    const staff = x?.kind === "operator" && x.actor === actor.id && x.location === actor.location && x.until > Date.now() ? s.staff.find((m) => m.id === x.staffId && m.active) : null;
+    if (!staff) fail("OPERATOR", "\u0633\u062C\u0651\u0644 \u062F\u062E\u0648\u0644\u0643 \u0628\u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0645\u0648\u0638\u0641 \u0648\u0627\u0644\u0631\u0645\u0632 \u0627\u0644\u0633\u0631\u064A \u0644\u0644\u0645\u062A\u0627\u0628\u0639\u0629.");
+    x.until = Date.now() + OPERATOR_IDLE_MS;
+    return staff;
+  }
+  function endOperator(s, p, actor, log2) {
+    const k = clean(p.operator), x = s.sessions[k];
+    if (x?.kind === "operator" && x.actor === actor.id) {
+      delete s.sessions[k];
+      log2("STAFF_LOGOUT", { actor: actor.id, staffId: x.staffId });
+    }
+    return { ok: true };
+  }
+  function saveStaff(s, p, actor, pins, log2) {
+    const old = p.id ? s.staff.find((x2) => x2.id === clean(p.id)) : null;
+    if (p.id && !old) fail("UNKNOWN", "\u0627\u0644\u0645\u0648\u0638\u0641 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F.");
+    const name = clean(p.name);
+    if (name.length < 2 || name.length > 80) fail("INVALID", "\u0623\u062F\u062E\u0644 \u0627\u0633\u0645 \u0627\u0644\u0645\u0648\u0638\u0641.");
+    if (!Object.hasOwn(ROLES, p.role)) fail("INVALID", "\u0627\u062E\u062A\u0631 \u0627\u0644\u062F\u0648\u0631 \u0627\u0644\u0648\u0638\u064A\u0641\u064A.");
+    const badge = normalizeBadge(p.badge) || old?.badge || "MNS-" + newId().slice(0, 8).toUpperCase();
+    if (!BADGE.test(badge))
+      fail("INVALID", "\u0631\u0645\u0632 \u0627\u0644\u0628\u0637\u0627\u0642\u0629: 4 \u0625\u0644\u0649 40 \u062D\u0631\u0641\u0627\u064B \u0625\u0646\u062C\u0644\u064A\u0632\u064A\u0627\u064B \u0643\u0628\u064A\u0631\u0627\u064B \u0623\u0648 \u0631\u0642\u0645\u0627\u064B \u0623\u0648 \u0634\u0631\u0637\u0629.");
+    if (s.staff.some((x2) => x2.id !== old?.id && x2.badge === badge))
+      fail("DUPLICATE", "\u0631\u0645\u0632 \u0627\u0644\u0628\u0637\u0627\u0642\u0629 \u0645\u0633\u062A\u062E\u062F\u0645 \u0644\u0645\u0648\u0638\u0641 \u0622\u062E\u0631.");
+    const pin = String(p.pin ?? "");
+    if (!old && !pin) fail("INVALID", "\u062D\u062F\u062F \u0631\u0645\u0632\u0627\u064B \u0633\u0631\u064A\u0627\u064B \u0644\u0644\u0645\u0648\u0638\u0641 \u0627\u0644\u062C\u062F\u064A\u062F.");
+    if (pin && !validPin(pin))
+      fail("INVALID", "\u0627\u0644\u0631\u0645\u0632 \u0627\u0644\u0633\u0631\u064A \u0645\u0646 4 \u0625\u0644\u0649 8 \u0623\u0631\u0642\u0627\u0645\u060C \u0648\u0644\u064A\u0633 \u0631\u0642\u0645\u0627\u064B \u0645\u0643\u0631\u0631\u0627\u064B \u0623\u0648 \u0645\u062A\u0633\u0644\u0633\u0644\u0627\u064B.");
+    if (pin && !pins?.hashPin) fail("INVALID", "\u062A\u0639\u0630\u0631 \u062D\u0641\u0638 \u0627\u0644\u0631\u0645\u0632 \u0627\u0644\u0633\u0631\u064A.");
+    const x = {
+      id: old?.id || newId(),
+      name,
+      role: p.role,
+      badge,
+      canVerify: p.canVerify === true,
+      active: p.active !== false,
+      pinHash: pin ? pins.hashPin(pin) : old.pinHash,
+      // A new PIN also clears any lockout.
+      failed: pin ? 0 : old.failed,
+      lockedUntil: pin ? 0 : old.lockedUntil
+    };
+    if (old) s.staff[s.staff.indexOf(old)] = x;
+    else s.staff.push(x);
+    if (!x.active) {
+      for (const [k, v] of Object.entries(s.sessions))
+        if (v.kind === "operator" && v.staffId === x.id) delete s.sessions[k];
+    }
+    log2(old ? "STAFF_UPDATE" : "STAFF_ADD", {
+      actor: actor.id,
+      staffId: x.id,
+      pinChanged: !!pin,
+      before: old ? publicStaff(old) : null,
+      after: publicStaff(x)
+    });
+    return { staff: publicStaff(x) };
+  }
+  function saveDepartment(s, p, actor, log2) {
+    const old = p.id ? s.departments.find((d2) => d2.id === clean(p.id)) : null;
+    if (p.id && !old) fail("UNKNOWN", "\u0627\u0644\u0642\u0633\u0645 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F.");
+    const name = clean(p.name);
+    if (name.length < 2 || name.length > 60) fail("INVALID", "\u0623\u062F\u062E\u0644 \u0627\u0633\u0645 \u0627\u0644\u0642\u0633\u0645.");
+    if (s.departments.some((d2) => d2.id !== old?.id && d2.name === name))
+      fail("DUPLICATE", "\u064A\u0648\u062C\u062F \u0642\u0633\u0645 \u0628\u0627\u0644\u0627\u0633\u0645 \u0646\u0641\u0633\u0647.");
+    const d = { id: old?.id || newId(), name, active: p.active !== false };
+    if (old) s.departments[s.departments.indexOf(old)] = d;
+    else s.departments.push(d);
+    log2(old ? "DEPARTMENT_UPDATE" : "DEPARTMENT_ADD", {
+      actor: actor.id,
+      departmentId: d.id,
+      before: old,
+      after: d
+    });
+    return { department: d };
+  }
+
+  // public/engine.mjs
+  function newState(demo = false, pins = null) {
+    return {
+      stock: demo ? seedDemo() : [],
+      staff: demo ? seedStaff(pins) : [],
+      departments: demo ? seedDepartments() : [],
+      sessions: {},
+      audit: [],
+      serials: {}
+    };
   }
   var log = (s, event, extra = {}) => {
-    s.audit.push({ id: id(), at: (/* @__PURE__ */ new Date()).toISOString(), event, ...extra });
+    s.audit.push({ id: newId(), at: (/* @__PURE__ */ new Date()).toISOString(), event, ...extra });
   };
   var fingerprint = (b) => JSON.stringify([
     b.id,
@@ -4226,9 +4588,9 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
   function view(v) {
     return { batch: v.batch, earlier: v.earlier, required: v.required };
   }
-  function safeSession(s, p, actor) {
+  function safeSession(s, p, actor, operator2) {
     const x = s.sessions[clean(p.session)];
-    if (!x || x.actor !== actor.id || x.location !== actor.location)
+    if (!x || x.kind || x.actor !== actor.id || x.location !== actor.location || x.staffId !== operator2.id)
       fail("SESSION", "\u0627\u0646\u062A\u0647\u062A \u062C\u0644\u0633\u0629 \u0627\u0644\u062A\u062D\u0642\u0642. \u0627\u0645\u0633\u062D \u0627\u0644\u062F\u0648\u0627\u0621 \u0645\u062C\u062F\u062F\u0627\u064B.");
     if (!x.completed && Date.now() > x.until)
       fail("SESSION", "\u0627\u0646\u062A\u0647\u062A \u062C\u0644\u0633\u0629 \u0627\u0644\u062A\u062D\u0642\u0642. \u0627\u0645\u0633\u062D \u0627\u0644\u062F\u0648\u0627\u0621 \u0645\u062C\u062F\u062F\u0627\u064B.");
@@ -4327,7 +4689,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         lot: scan2.lot || d.lot,
         expiry: scan2.expiry || d.expiry,
         location: actor.location,
-        code: "MN-" + id(),
+        code: "MN-" + newId(),
         quantity: q,
         status: "active",
         approved: d.approved === true
@@ -4338,11 +4700,11 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       if (b.expiry < today()) fail("EXPIRED", "\u0644\u0627 \u064A\u0645\u0643\u0646 \u0625\u062F\u062E\u0627\u0644 \u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u0646\u062A\u0647\u064A\u0629 \u0625\u0644\u0649 \u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0627\u0644\u0645\u062A\u0627\u062D.");
       if (s.stock.some((x) => x.productId === productId && x.gtin !== b.gtin))
         fail("INVALID", "\u0645\u0639\u0631\u0641 \u0627\u0644\u0635\u0646\u0641 \u0645\u0631\u062A\u0628\u0637 \u0628\u0645\u0646\u062A\u062C \u0622\u062E\u0631.");
-      b.id = id();
+      b.id = newId();
       s.stock.push(b);
     }
     const receipt = {
-      receipt: id(),
+      receipt: newId(),
       batchId: b.id,
       name: b.nameAr,
       lot: b.lot,
@@ -4372,19 +4734,36 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     });
     return receipt;
   }
-  function processRequest(s, action, p, actor) {
+  function processRequest(s, action, p, actor, pins = null) {
     const admin = actor.role === "admin";
+    s.staff ||= [];
+    s.departments ||= [];
+    const record = (event, extra) => log(s, event, extra);
     if (action === "status")
       return { mode: actor.demo ? "demo" : "live", authorized: true, location: actor.location };
     if (action === "list") {
       if (!admin) fail("AUTH", "\u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062D\u0629 \u0645\u062E\u0635\u0635\u0629 \u0644\u0644\u0625\u062F\u0627\u0631\u0629.");
-      return { stock: s.stock, audit: s.audit.slice(-100).reverse() };
+      return {
+        stock: s.stock,
+        audit: s.audit.slice(-100).reverse(),
+        staff: s.staff.map(publicStaff),
+        departments: s.departments
+      };
     }
     if (action === "intake-lookup") {
       if (!admin) fail("AUTH", "\u0627\u0644\u0625\u062F\u062E\u0627\u0644 \u0645\u062E\u0635\u0635 \u0644\u0644\u0625\u062F\u0627\u0631\u0629.");
       return intakeLookup(s, p.raw, actor);
     }
     if (action === "receive") return receiveStock(s, p, actor);
+    if (action === "staff-save" || action === "department-save") {
+      if (!admin) fail("AUTH", "\u063A\u064A\u0631 \u0645\u0635\u0631\u062D.");
+      return action === "staff-save" ? saveStaff(s, p, actor, pins, record) : saveDepartment(s, p, actor, record);
+    }
+    if (["staff-login", "staff-logout", "scan", "cancel", "check", "take"].includes(action)) {
+      if (actor.role !== "kiosk") fail("AUTH", "\u0647\u0630\u0647 \u0627\u0644\u0639\u0645\u0644\u064A\u0629 \u0645\u062E\u0635\u0635\u0629 \u0644\u0645\u062D\u0637\u0629 \u0627\u0644\u0645\u0633\u062D.");
+      if (action === "staff-login") return startOperator(s, p, actor, pins, record);
+      if (action === "staff-logout") return endOperator(s, p, actor, record);
+    }
     if (action === "save") {
       if (!admin) fail("AUTH", "\u063A\u064A\u0631 \u0645\u0635\u0631\u062D.");
       let x = validateBatch(p, actor.demo);
@@ -4405,7 +4784,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         (b) => b.name !== x.name || b.nameAr !== x.nameAr || b.lasa !== x.lasa || b.highAlert !== x.highAlert
       ))
         fail("INVALID", "\u0627\u0644\u0627\u0633\u0645 \u0648\u062A\u0635\u0646\u064A\u0641 \u0627\u0644\u062E\u0637\u0648\u0631\u0629 \u064A\u062C\u0628 \u0623\u0646 \u064A\u062A\u0637\u0627\u0628\u0642\u0627 \u0641\u064A \u062C\u0645\u064A\u0639 \u062A\u0634\u063A\u064A\u0644\u0627\u062A \u0627\u0644\u0635\u0646\u0641.");
-      x.id = old?.id || id();
+      x.id = old?.id || newId();
       if (old) s.stock[s.stock.indexOf(old)] = x;
       else s.stock.push(x);
       log(s, old ? "BATCH_UPDATE" : "BATCH_ADD", {
@@ -4417,21 +4796,29 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       });
       return { batch: x };
     }
+    const operator2 = ["scan", "cancel", "check", "take"].includes(action) ? requireOperator(s, p, actor) : null;
     if (action === "scan") {
       const v = evaluate(s.stock, p.raw, actor.location);
       if (v.serial && s.serials[v.batch.gtin + "|" + v.serial])
         fail("DUPLICATE", "\u0633\u0628\u0642 \u062A\u0633\u062C\u064A\u0644 \u0635\u0631\u0641 \u0647\u0630\u0647 \u0627\u0644\u0639\u0628\u0648\u0629 \u0627\u0644\u0645\u062A\u0633\u0644\u0633\u0644\u0629.");
       if (v.earlier) {
-        log(s, "FEFO_BLOCK", { actor: actor.id, batchId: v.batch.id, earlierId: v.earlier.id });
+        log(s, "FEFO_BLOCK", {
+          actor: actor.id,
+          staffId: operator2.id,
+          batchId: v.batch.id,
+          earlierId: v.earlier.id
+        });
         return { ...view(v), session: null, step: 0 };
       }
       for (let [k, x] of Object.entries(s.sessions))
         if (!x.completed && x.until < Date.now() || x.completed && x.until < Date.now() - 864e5)
           delete s.sessions[k];
-      const token = id();
+      const token = newId();
       s.sessions[token] = {
         actor: actor.id,
         location: actor.location,
+        staffId: operator2.id,
+        verifierId: null,
         raw: clean(p.raw),
         fingerprint: fingerprint(v.batch),
         batchId: v.batch.id,
@@ -4440,38 +4827,57 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         until: Date.now() + 5 * 6e4,
         completed: null
       };
-      return { ...view(v), session: token, step: 0 };
+      return { ...view(v), session: token, step: 0, departments: activeDepartments(s) };
     }
     if (action === "cancel") {
-      let x = safeSession(s, p, actor);
+      let x = safeSession(s, p, actor, operator2);
       if (!x.completed) delete s.sessions[p.session];
       return { ok: true };
     }
     if (action === "check") {
-      let x = safeSession(s, p, actor);
+      let x = safeSession(s, p, actor, operator2);
       if (x.completed) return { completed: x.completed, step: x.step };
       const v = recheck(s, x);
       if (x.required !== 2) fail("CHECK", "\u0644\u0627 \u062A\u0648\u062C\u062F \u062E\u0637\u0648\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629 \u0644\u0647\u0630\u0627 \u0627\u0644\u062F\u0648\u0627\u0621.");
       let n = Number(p.step);
       if (n === x.step && n > 0) return { step: x.step };
       if (n !== x.step + 1 || n > 2) fail("CHECK", "\u064A\u062C\u0628 \u0625\u0643\u0645\u0627\u0644 \u062E\u0637\u0648\u0627\u062A \u0627\u0644\u062A\u062D\u0642\u0642 \u0628\u0627\u0644\u062A\u0631\u062A\u064A\u0628.");
+      let verifier = null;
+      if (n === 2) {
+        verifier = authenticate(s, p.verifier?.badge, p.verifier?.pin, pins, record);
+        if (verifier.id === operator2.id)
+          fail("VERIFIER", "\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u062B\u0627\u0646\u064A \u064A\u062C\u0628 \u0623\u0646 \u064A\u062A\u0645 \u0628\u0648\u0627\u0633\u0637\u0629 \u0645\u0648\u0638\u0641 \u0622\u062E\u0631 \u063A\u064A\u0631 \u0627\u0644\u0645\u0634\u063A\u0651\u0644.");
+        if (!verifier.canVerify) fail("VERIFIER", "\u0647\u0630\u0627 \u0627\u0644\u0645\u0648\u0638\u0641 \u063A\u064A\u0631 \u0645\u062E\u0648\u0651\u0644 \u0628\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0633\u062A\u0642\u0644.");
+        x.verifierId = verifier.id;
+      }
       x.step = n;
-      log(s, "CHECK_" + n, { actor: actor.id, batchId: v.batch.id, session: p.session });
-      return { step: n };
+      log(s, "CHECK_" + n, {
+        actor: actor.id,
+        staffId: (verifier || operator2).id,
+        batchId: v.batch.id,
+        session: p.session
+      });
+      return { step: n, verifier: verifier && { id: verifier.id, name: verifier.name } };
     }
     if (action === "take") {
-      let x = safeSession(s, p, actor);
+      let x = safeSession(s, p, actor, operator2);
       if (x.completed) return x.completed;
       const v = recheck(s, x);
       if (x.step !== x.required) fail("CHECK", "\u0623\u0643\u0645\u0644 \u062E\u0637\u0648\u0627\u062A \u0627\u0644\u062A\u062D\u0642\u0642 \u0642\u0628\u0644 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0635\u0631\u0641.");
+      const department = s.departments.find((d) => d.id === clean(p.department) && d.active);
+      if (!department) fail("DEPARTMENT", "\u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u0644\u0645 \u0642\u0628\u0644 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C.");
+      const verifier = x.verifierId ? s.staff.find((m) => m.id === x.verifierId) : null;
       const b = v.batch;
       b.quantity -= 1;
       const receipt = {
-        receipt: id(),
+        receipt: newId(),
         batchId: b.id,
         name: b.nameAr,
         lot: b.lot,
         remaining: b.quantity,
+        department: department.name,
+        operator: operator2.name,
+        verifier: verifier?.name || null,
         at: (/* @__PURE__ */ new Date()).toISOString()
       };
       if (v.serial) s.serials[b.gtin + "|" + v.serial] = receipt.receipt;
@@ -4484,7 +4890,14 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         remaining: b.quantity,
         receipt: receipt.receipt,
         checks: x.step,
-        serial: v.serial || null
+        serial: v.serial || null,
+        // Names are copied so the record stays readable if a person or department is renamed.
+        staffId: operator2.id,
+        staffName: operator2.name,
+        verifierId: verifier?.id || null,
+        verifierName: verifier?.name || null,
+        departmentId: department.id,
+        departmentName: department.name
       });
       return receipt;
     }
@@ -4585,7 +4998,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       return;
     }
     let key2 = "", data = null, current2 = null, busy2 = false, previewHash = null;
-    const E = esc2, el = (id2) => document.getElementById(id2), status = (m, error = false) => {
+    const E = esc2, el = (id) => document.getElementById(id), status = (m, error = false) => {
       el("asset-status").textContent = m;
       el("asset-status").classList.toggle("form-error", error);
     };
@@ -4784,8 +5197,30 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
   var buffer = "";
   var lastKey = 0;
   var editing = null;
+  var editingStaff = null;
+  var editingDepartment = null;
   var staticDemo = Boolean(window.MEDNOVA_STATIC_DEMO) || location.protocol === "file:" || new URLSearchParams(location.search).get("demo") === "1";
-  var key = "mednova.demo.v1";
+  var key = "mednova.demo.v2";
+  var previewPins = {
+    hashPin: (pin) => "preview$" + pin,
+    verifyPin: (pin, hash) => hash === "preview$" + pin
+  };
+  var operatorKey = "mednova.operator.v1";
+  var OPERATOR_ACTIONS = /* @__PURE__ */ new Set(["scan", "cancel", "check", "take", "staff-logout"]);
+  var operator = null;
+  var lastActivity = Date.now();
+  try {
+    operator = JSON.parse(sessionStorage.getItem(operatorKey));
+  } catch {
+  }
+  function setOperator(value) {
+    operator = value;
+    try {
+      if (value) sessionStorage.setItem(operatorKey, JSON.stringify(value));
+      else sessionStorage.removeItem(operatorKey);
+    } catch {
+    }
+  }
   var uid = () => crypto.randomUUID?.() || "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
     let v = crypto.getRandomValues(new Uint8Array(1))[0] & 15;
     return (c === "x" ? v : v & 3 | 8).toString(16);
@@ -4800,23 +5235,32 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       if (s) return JSON.parse(s);
     } catch {
     }
-    return demoState || newState(true);
+    return demoState || newState(true, previewPins);
   }
   demoState = staticDemo ? loadDemo() : null;
   async function api(action, p = {}) {
+    if (OPERATOR_ACTIONS.has(action) && operator) p = { ...p, operator: operator.token };
     if (staticDemo) {
       const work = () => {
         demoState = loadDemo();
-        const result = processRequest(demoState, action, p, {
+        const actor = {
           id: "demo-device",
           role: adminMode ? "admin" : "kiosk",
           location: "MAIN",
           demo: true
-        });
+        };
+        let result, refusal;
+        try {
+          result = processRequest(demoState, action, p, actor, previewPins);
+        } catch (e) {
+          if (!e?.persist) throw e;
+          refusal = e;
+        }
         try {
           localStorage.setItem(key, JSON.stringify(demoState));
         } catch {
         }
+        if (refusal) throw refusal;
         return JSON.parse(JSON.stringify(result));
       };
       return navigator.locks ? navigator.locks.request(key, work) : work();
@@ -4860,14 +5304,99 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     document.querySelector(".brand").href = staticDemo ? "?demo=1" : "./";
   }
   var rail = () => `<aside class="rail"><div class="shelf-panel"><div class="shelf-content"><span class="eyebrow">MEDICATION SAFETY</span><h2>\u0643\u0644 \u0639\u0628\u0648\u0629.<br>\u062E\u0637\u0648\u0629 \u0623\u0643\u062B\u0631 \u0623\u0645\u0627\u0646\u0627\u064B.</h2><p>\u062A\u062D\u0642\u0642 \u0645\u0646 \u0627\u0644\u062F\u0648\u0627\u0621 \u0648\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0642\u0628\u0644 \u062A\u0633\u062C\u064A\u0644 \u0625\u062E\u0631\u0627\u062C\u0647\u0627 \u0645\u0646 \u0627\u0644\u0645\u062E\u0632\u0648\u0646.</p><div class="shelf-meta">${icon("box")} <span>\u0627\u0644\u0645\u0648\u0642\u0639: ${esc(info?.location || "MAIN")}</span></div></div></div><div class="protocol"><h3>\u0637\u0628\u0642\u0627\u062A \u0627\u0644\u062D\u0645\u0627\u064A\u0629</h3><div class="protocol-row"><span class="picon">${icon("scan")}</span><span><b>\u0627\u0644\u062A\u062D\u0642\u0642 \u0645\u0646 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</b><small>\u0647\u0648\u064A\u0629 \u0627\u0644\u062F\u0648\u0627\u0621 \u0648\u0627\u0644\u0635\u0644\u0627\u062D\u064A\u0629</small></span></div><div class="protocol-row"><span class="picon red">${icon("shield")}</span><span><b>\u062A\u0623\u0643\u064A\u062F \u0645\u0632\u062F\u0648\u062C</b><small>LASA / High Alert</small></span></div><div class="protocol-row"><span class="picon amber">${icon("clock")}</span><span><b>\u0627\u0644\u0623\u0642\u0631\u0628 \u0627\u0646\u062A\u0647\u0627\u0621\u064B \u0623\u0648\u0644\u0627\u064B</b><small>FEFO \xB7 \u0627\u0644\u062D\u062F \u0645\u0646 \u0627\u0644\u0647\u062F\u0631</small></span></div></div></aside>`;
-  function render(body, cls = "result", extra = "") {
-    app.setAttribute("aria-busy", "false");
-    app.innerHTML = `<div class="pagewrap"><div class="workspace"><section class="stage ${cls}" aria-live="polite"><div class="stage-inner">${body}</div></section>${rail()}</div>${extra}</div>`;
+  function operatorBar() {
+    if (!operator || adminMode || screen === "signin") return "";
+    const s = operator.staff;
+    return `<div class="operator-bar" role="status"><span class="operator-who">${icon("shield")} <span>\u0627\u0644\u0645\u0634\u063A\u0651\u0644</span> <b>${esc(s.name)}</b> <small>${esc(ROLES[s.role] || "")}</small></span><button class="secondary" id="sign-out">\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062E\u0631\u0648\u062C</button></div>`;
   }
+  function render(body, cls = "result", extra = "") {
+    clearTimeout(toastTimer);
+    document.querySelector(".toast")?.remove();
+    app.setAttribute("aria-busy", "false");
+    app.innerHTML = `<div class="pagewrap">${operatorBar()}<div class="workspace"><section class="stage ${cls}" aria-live="polite"><div class="stage-inner">${body}</div></section>${rail()}</div>${extra}</div>`;
+    document.querySelector("#sign-out")?.addEventListener("click", () => signOut());
+  }
+  function signIn(note = "") {
+    current = null;
+    screen = "signin";
+    busy = false;
+    const demoStaff = [
+      ["MNS-DEMO-NURSE", "2468", "\u0645\u0645\u0631\u0636\u0629", "\u062A\u062A\u062D\u0642\u0642"],
+      ["MNS-DEMO-PHARM", "1357", "\u0635\u064A\u062F\u0644\u064A", "\u064A\u062A\u062D\u0642\u0642"],
+      ["MNS-DEMO-TECH", "9024", "\u0641\u0646\u064A \u0635\u064A\u062F\u0644\u064A\u0629", "\u0644\u0627 \u064A\u062A\u062D\u0642\u0642"]
+    ];
+    render(
+      `<div class="scan-heading"><span class="eyebrow">MEDNOVA / STAFF SIGN-IN</span><h1>\u0633\u062C\u0651\u0644 \u062F\u062E\u0648\u0644\u0643<span class="accent-period">.</span></h1><p class="lead">\u0627\u0645\u0633\u062D \u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0645\u0648\u0638\u0641\u060C \u062B\u0645 \u0623\u062F\u062E\u0644 \u0631\u0645\u0632\u0643 \u0627\u0644\u0633\u0631\u064A.<br>\u064A\u064F\u0633\u062C\u064E\u0651\u0644 \u0627\u0633\u0645\u0643 \u0645\u0639 \u0643\u0644 \u0639\u0645\u0644\u064A\u0629 \u0635\u0631\u0641.</p></div><form id="signin" class="signin-form" autocomplete="off"><div class="field"><label for="badge">\u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0645\u0648\u0638\u0641</label><input id="badge" name="badge" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div><div class="field"><label for="pin">\u0627\u0644\u0631\u0645\u0632 \u0627\u0644\u0633\u0631\u064A</label><input id="pin" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr"></div><div class="form-error" id="signin-error" role="alert">${esc(note)}</div><button class="primary">${icon("check")} \u062F\u062E\u0648\u0644</button></form><p class="fine">\u062A\u0646\u062A\u0647\u064A \u0627\u0644\u062C\u0644\u0633\u0629 \u062A\u0644\u0642\u0627\u0626\u064A\u0627\u064B \u0628\u0639\u062F 10 \u062F\u0642\u0627\u0626\u0642 \u062F\u0648\u0646 \u0627\u0633\u062A\u062E\u062F\u0627\u0645. \u0644\u0627 \u062A\u0634\u0627\u0631\u0643 \u0631\u0645\u0632\u0643 \u0627\u0644\u0633\u0631\u064A.</p>`,
+      "idle signin-stage",
+      info?.mode === "demo" ? `<div class="demo-strip"><span>\u062F\u062E\u0648\u0644 \u062A\u062C\u0631\u064A\u0628\u064A:</span>${demoStaff.map(([badge, pin, role, verify]) => `<button data-badge="${badge}" data-pin="${pin}">${role} \xB7 <span dir="ltr">${pin}</span> \xB7 ${verify}</button>`).join("")}</div>` : ""
+    );
+    const form = document.querySelector("#signin");
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const badge = form.badge.value.trim(), pin = form.pin.value;
+      if (!badge) return form.badge.focus();
+      if (!pin) return form.pin.focus();
+      busy = true;
+      try {
+        const r = await api("staff-login", { badge, pin });
+        setOperator({
+          token: r.operator,
+          staff: r.staff,
+          departments: r.departments,
+          idleMinutes: r.idleMinutes,
+          lastDepartment: null
+        });
+        lastActivity = Date.now();
+        busy = false;
+        ready();
+      } catch (err) {
+        busy = false;
+        form.pin.value = "";
+        document.querySelector("#signin-error").textContent = err.message;
+        form.pin.focus();
+      }
+    };
+    document.querySelectorAll("[data-badge]").forEach(
+      (b) => b.onclick = () => {
+        form.badge.value = b.dataset.badge;
+        form.pin.value = b.dataset.pin;
+        form.requestSubmit();
+      }
+    );
+  }
+  async function signOut(note = "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062E\u0631\u0648\u062C.") {
+    if (busy) return;
+    busy = true;
+    try {
+      if (current?.session) await api("cancel", { session: current.session }).catch(() => {
+      });
+      await api("staff-logout").catch(() => {
+      });
+    } finally {
+      setOperator(null);
+      busy = false;
+      signIn(note);
+    }
+  }
+  function operatorLost(e) {
+    if (e?.code !== "OPERATOR") return false;
+    setOperator(null);
+    signIn(e.message);
+    return true;
+  }
+  for (const type of ["keydown", "pointerdown"])
+    addEventListener(type, () => lastActivity = Date.now(), true);
+  setInterval(() => {
+    if (!operator || adminMode || busy) return;
+    if (Date.now() - lastActivity > (operator.idleMinutes || 10) * 6e4)
+      signOut("\u0627\u0646\u062A\u0647\u062A \u0627\u0644\u062C\u0644\u0633\u0629 \u0644\u0639\u062F\u0645 \u0627\u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645. \u0633\u062C\u0651\u0644 \u062F\u062E\u0648\u0644\u0643 \u0645\u062C\u062F\u062F\u0627\u064B.");
+  }, 15e3);
   function landingStory() {
     return `<section class="landing-story" aria-label="\u0639\u0646 \u0645\u0646\u0635\u0629 MedNova"><div class="story-heading" data-reveal><div><span class="eyebrow">DESIGNED FOR SAFETY \xB7 01</span><h2>\u062B\u0644\u0627\u062B \u0637\u0628\u0642\u0627\u062A.<br><span>\u0642\u0631\u0627\u0631 \u0648\u0627\u062D\u062F \u0623\u0648\u0636\u062D.</span></h2></div><p>\u0645\u0646 \u0644\u062D\u0638\u0629 \u062F\u062E\u0648\u0644 \u0627\u0644\u0639\u0628\u0648\u0629 \u0625\u0644\u0649 \u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u062D\u062A\u0649 \u062A\u0633\u062C\u064A\u0644 \u0625\u062E\u0631\u0627\u062C\u0647\u0627. \u0646\u0638\u0627\u0645 \u0645\u0633\u0627\u0646\u062F \u064A\u062C\u0639\u0644 \u0627\u0644\u062A\u062D\u0642\u0642 \u062E\u0637\u0648\u0629 \u0648\u0627\u0636\u062D\u0629 \u0641\u064A \u0633\u064A\u0631 \u0627\u0644\u0639\u0645\u0644.</p></div><div class="story-grid"><article class="story-feature" data-reveal><div class="story-content"><span class="story-index">01 / IDENTIFY</span><span class="story-symbol">${icon("scan")}</span><h3>\u0627\u0639\u0631\u0641 \u0627\u0644\u0639\u0628\u0648\u0629\u060C<br>\u0642\u0628\u0644 \u0625\u062E\u0631\u0627\u062C\u0647\u0627.</h3><p>\u0645\u0637\u0627\u0628\u0642\u0629 \u0627\u0644\u0631\u0645\u0632 \u0648\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0648\u0627\u0644\u0635\u0644\u0627\u062D\u064A\u0629 \u0645\u0639 \u0627\u0644\u0633\u062C\u0644 \u0627\u0644\u0645\u0639\u062A\u0645\u062F. \u0627\u0644\u0645\u0633\u062D \u0627\u0644\u0645\u0628\u0627\u0634\u0631 \u062F\u0648\u0646 \u0642\u0648\u0627\u0626\u0645 \u0623\u0648 \u062E\u0637\u0648\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629.</p></div><div class="package-stage" aria-hidden="true"><div class="package-orbit"></div><img class="package-a" src="${assetSrc("assets/ringer.webp")}" alt="" loading="lazy" width="240" height="260"><img class="package-b" src="${assetSrc("assets/saline.webp")}" alt="" loading="lazy" width="240" height="260"><span class="package-label"><svg><use href="#ico-check"/></svg> BATCH MATCH</span></div></article><article class="story-card risk-story" data-reveal><span class="story-index">02 / DOUBLE CHECK</span><div class="story-symbol">${icon("shield")}</div><h3>\u062A\u062D\u0642\u0642 \u0645\u0631\u062A\u064A\u0646.</h3><p>\u062A\u0646\u0628\u064A\u0647 \u0648\u0627\u0636\u062D \u0644\u0644\u0623\u062F\u0648\u064A\u0629 \u0627\u0644\u0645\u062A\u0634\u0627\u0628\u0647\u0629 \u0648\u0639\u0627\u0644\u064A\u0629 \u0627\u0644\u062E\u0637\u0648\u0631\u0629\u060C \u0648\u062E\u0637\u0648\u062A\u0627\u0646 \u0645\u0646\u0641\u0635\u0644\u062A\u0627\u0646 \u0642\u0628\u0644 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C.</p><div class="story-steps"><span><b>01</b> \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0623\u0648\u0644</span><span><b>02</b> \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u062B\u0627\u0646\u064A</span></div></article><article class="story-card fefo-story" data-reveal><span class="story-index">03 / FEFO</span><div class="story-symbol">${icon("clock")}</div><h3>\u0627\u0644\u0623\u0642\u0631\u0628 \u0627\u0646\u062A\u0647\u0627\u0621\u064B \u0623\u0648\u0644\u0627\u064B.</h3><p>\u062A\u0646\u0628\u064A\u0647 \u0639\u0646\u062F \u0648\u062C\u0648\u062F \u062A\u0634\u063A\u064A\u0644\u0629 \u0645\u062A\u0627\u062D\u0629 \u0623\u0633\u0628\u0642 \u0627\u0646\u062A\u0647\u0627\u0621\u064B \u0645\u0646 \u0627\u0644\u0635\u0646\u0641 \u0646\u0641\u0633\u0647\u060C \u0644\u0644\u0645\u0633\u0627\u0639\u062F\u0629 \u0639\u0644\u0649 \u062A\u0642\u0644\u064A\u0644 \u0627\u0644\u0647\u062F\u0631.</p><div class="story-batches"><span><b>\u0623\u0642\u0631\u0628 \u0627\u0646\u062A\u0647\u0627\u0621\u064B</b><i>\u0623\u0648\u0644\u0648\u064A\u0629 \u0627\u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645</i></span><span>\u062A\u0634\u063A\u064A\u0644\u0629 \u0644\u0627\u062D\u0642\u0629</span></div></article></div><div class="story-bottom" data-reveal><div><span class="eyebrow">CONNECTED INVENTORY</span><h2>\u0645\u0646 \u0627\u0644\u0631\u0641 \u0625\u0644\u0649 \u0627\u0644\u0633\u062C\u0644.</h2><p>\u0627\u0644\u0627\u0633\u062A\u0644\u0627\u0645 \u0627\u0644\u0630\u0643\u064A \u0628\u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062F\u060C \u0648\u0627\u0644\u0631\u0635\u064A\u062F \u0627\u0644\u0645\u0634\u062A\u0631\u0643\u060C \u0648\u0633\u062C\u0644 \u0627\u0644\u062D\u0631\u0643\u0627\u062A \u2014 \u0641\u064A \u0648\u0627\u062C\u0647\u0629 \u0648\u0627\u062D\u062F\u0629.</p><a class="story-link" href="?admin=1">\u0625\u062F\u0627\u0631\u0629 \u0627\u0644\u0645\u062E\u0632\u0648\u0646 <span>${icon("arrow")}</span></a></div><div class="story-photo" role="img" aria-label="\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629 \u0644\u0631\u0641 \u0627\u0644\u0623\u062F\u0648\u064A\u0629"><span class="story-photo-caption">MEDNOVA \xB7 INVENTORY</span></div></div><a href="./" class="back-to-scan">${icon("scan")} \u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0645\u062D\u0637\u0629 \u0627\u0644\u0645\u0633\u062D</a><p class="story-disclaimer">MedNova \u0646\u0638\u0627\u0645 \u0645\u0633\u0627\u0646\u062F \u0644\u0644\u062A\u062D\u0642\u0642\u060C \u0648\u0644\u0627 \u064A\u0633\u062A\u0628\u062F\u0644 \u0625\u062C\u0631\u0627\u0621\u0627\u062A \u0633\u0644\u0627\u0645\u0629 \u0627\u0644\u062F\u0648\u0627\u0621 \u0623\u0648 \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0633\u062A\u0642\u0644 \u0627\u0644\u0645\u0639\u062A\u0645\u062F.</p></section>`;
   }
   function ready() {
+    if (!operator && !adminMode) return signIn();
     current = null;
     screen = "idle";
     busy = false;
@@ -4891,17 +5420,23 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     const red = r > 0;
     const risk = [b.lasa ? "LASA" : null, b.highAlert ? "HIGH ALERT" : null].filter(Boolean).join(" / ");
     const tags = red ? `<span class="tag red">${icon("alert")} ${esc(risk)}</span>` : `<span class="tag">${icon("check")} \u062A\u0645 \u0627\u0644\u062A\u0639\u0631\u0641</span>`;
+    const demo = info?.mode === "demo";
     let alert = "";
     if (e) {
-      alert = `<div class="alert amber" role="alert"><h2>${icon("clock")} \u062A\u0648\u062C\u062F \u062A\u0634\u063A\u064A\u0644\u0629 \u0623\u0642\u0631\u0628 \u0627\u0646\u062A\u0647\u0627\u0621\u064B</h2><p>\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0633\u062C\u064A\u0644 \u0635\u0631\u0641 \u0647\u0630\u0647 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u062D\u0627\u0644\u064A\u0627\u064B. \u0627\u0645\u0633\u062D \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0627\u0644\u062A\u0627\u0644\u064A\u0629 \u0623\u0648\u0644\u0627\u064B \u0648\u0641\u0642 \u0645\u0628\u062F\u0623 FEFO.</p><div class="earlier-detail">\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629: <b dir="ltr">${esc(e.lot)}</b> \xB7 \u0627\u0644\u0627\u0646\u062A\u0647\u0627\u0621: <b dir="ltr">${esc(e.expiry)}</b><br>\u0627\u0644\u0645\u062A\u0627\u062D: ${esc(e.quantity)} \xB7 ${esc(e.shelf)}</div></div>`;
-    } else if (red && step < 2) {
-      alert = `<div class="alert" role="alert"><h2>${icon("alert")} ${step === 0 ? "\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0623\u0648\u0644 \u0645\u0646 \u0627\u0644\u062F\u0648\u0627\u0621" : "\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u062B\u0627\u0646\u064A \u0645\u0646 \u0627\u0644\u062F\u0648\u0627\u0621"}</h2><p>${step === 0 ? "\u0631\u0627\u062C\u0639 \u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u062A\u0631\u0643\u064A\u0632 \u0648\u0627\u0644\u0634\u0643\u0644 \u0627\u0644\u062F\u0648\u0627\u0626\u064A \u0639\u0644\u0649 \u0627\u0644\u0639\u0628\u0648\u0629 \u0648\u0642\u0627\u0631\u0646\u0647\u0627 \u0628\u0627\u0644\u0637\u0644\u0628 \u0627\u0644\u0645\u0639\u062A\u0645\u062F." : "\u0623\u0639\u062F \u0645\u0642\u0627\u0631\u0646\u0629 \u0627\u0644\u0639\u0628\u0648\u0629 \u0627\u0644\u0641\u0639\u0644\u064A\u0629 \u0628\u0627\u0644\u0637\u0644\u0628 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u060C \u0648\u0627\u0646\u062A\u0628\u0647 \u0644\u0644\u0623\u062F\u0648\u064A\u0629 \u0627\u0644\u0645\u062A\u0634\u0627\u0628\u0647\u0629. \u0646\u0641\u0651\u0630 \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0633\u062A\u0642\u0644 \u0628\u0648\u0627\u0633\u0637\u0629 \u0645\u0631\u0627\u062C\u0639 \u0645\u0624\u0647\u0644 \u0625\u0630\u0627 \u0643\u0627\u0646\u062A \u0633\u064A\u0627\u0633\u0629 \u0627\u0644\u0645\u0646\u0634\u0623\u0629 \u062A\u062A\u0637\u0644\u0628 \u0630\u0644\u0643."}</p><div class="steps" aria-label="\u062E\u0637\u0648\u0629 ${step + 1} \u0645\u0646 2"><span class="step done"></span><span class="step ${step === 1 ? "done" : ""}"></span></div><b>\u0627\u0644\u062A\u0623\u0643\u064A\u062F ${step + 1} \u0645\u0646 2</b></div>`;
+      alert = `<div class="alert amber blocked" role="alert"><h2>${icon("clock")} \u0645\u0648\u0642\u0648\u0641: \u062A\u0648\u062C\u062F \u062A\u0634\u063A\u064A\u0644\u0629 \u0623\u0642\u0631\u0628 \u0627\u0646\u062A\u0647\u0627\u0621\u064B</h2><p>\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0633\u062C\u064A\u0644 \u0635\u0631\u0641 \u0647\u0630\u0647 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u062D\u0627\u0644\u064A\u0627\u064B. \u0627\u0645\u0633\u062D \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 \u0627\u0644\u062A\u0627\u0644\u064A\u0629 \u0623\u0648\u0644\u0627\u064B \u0648\u0641\u0642 \u0645\u0628\u062F\u0623 FEFO.</p><div class="earlier-detail">\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629: <b dir="ltr">${esc(e.lot)}</b> \xB7 \u0627\u0644\u0627\u0646\u062A\u0647\u0627\u0621: <b dir="ltr">${esc(e.expiry)}</b><br>\u0627\u0644\u0645\u062A\u0627\u062D: ${esc(e.quantity)} \xB7 ${esc(e.shelf)}</div></div>`;
+    } else if (red && step === 0) {
+      alert = `<div class="alert" role="alert"><h2>${icon("alert")} \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0623\u0648\u0644 \u0645\u0646 \u0627\u0644\u062F\u0648\u0627\u0621</h2><p>\u0631\u0627\u062C\u0639 \u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u062A\u0631\u0643\u064A\u0632 \u0648\u0627\u0644\u0634\u0643\u0644 \u0627\u0644\u062F\u0648\u0627\u0626\u064A \u0639\u0644\u0649 \u0627\u0644\u0639\u0628\u0648\u0629 \u0648\u0642\u0627\u0631\u0646\u0647\u0627 \u0628\u0627\u0644\u0637\u0644\u0628 \u0627\u0644\u0645\u0639\u062A\u0645\u062F.</p><div class="steps" aria-label="\u062E\u0637\u0648\u0629 1 \u0645\u0646 2"><span class="step done"></span><span class="step"></span></div><b>\u0627\u0644\u062A\u0623\u0643\u064A\u062F 1 \u0645\u0646 2 \xB7 ${esc(operator?.staff.name || "")}</b></div>`;
+    } else if (red && step === 1) {
+      alert = `<div class="alert" role="alert"><h2>${icon("shield")} \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0633\u062A\u0642\u0644: \u0645\u0648\u0638\u0641 \u0622\u062E\u0631</h2><p>\u064A\u0642\u0627\u0631\u0646 \u0645\u0648\u0638\u0641 \u0622\u062E\u0631 \u0645\u062E\u0648\u0651\u0644 \u0627\u0644\u0639\u0628\u0648\u0629 \u0627\u0644\u0641\u0639\u0644\u064A\u0629 \u0628\u0627\u0644\u0637\u0644\u0628 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u060C \u062B\u0645 \u064A\u0645\u0633\u062D \u0628\u0637\u0627\u0642\u062A\u0647 \u0648\u064A\u062F\u062E\u0644 \u0631\u0645\u0632\u0647 \u0627\u0644\u0633\u0631\u064A. \u0644\u0627 \u064A\u0633\u062A\u0637\u064A\u0639 \u0627\u0644\u0645\u0634\u063A\u0651\u0644 \u0625\u0643\u0645\u0627\u0644 \u0647\u0630\u0647 \u0627\u0644\u062E\u0637\u0648\u0629 \u0628\u0646\u0641\u0633\u0647.</p><div class="steps" aria-label="\u062E\u0637\u0648\u0629 2 \u0645\u0646 2"><span class="step done"></span><span class="step done"></span></div><div class="verifier-fields"><div class="field"><label for="verifier-badge">\u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0645\u0631\u0627\u062C\u0639</label><input id="verifier-badge" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false"></div><div class="field"><label for="verifier-pin">\u0631\u0645\u0632 \u0627\u0644\u0645\u0631\u0627\u062C\u0639</label><input id="verifier-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" dir="ltr"></div></div>${demo ? `<div class="demo-inline"><span>\u0645\u0631\u0627\u062C\u0639 \u062A\u062C\u0631\u064A\u0628\u064A:</span><button type="button" data-verifier="MNS-DEMO-PHARM" data-pin="1357">\u0635\u064A\u062F\u0644\u064A</button><button type="button" data-verifier="MNS-DEMO-NURSE" data-pin="2468">\u0645\u0645\u0631\u0636\u0629</button><button type="button" data-verifier="MNS-DEMO-TECH" data-pin="9024">\u0641\u0646\u064A (\u063A\u064A\u0631 \u0645\u062E\u0648\u0651\u0644)</button></div>` : ""}<b>\u0627\u0644\u062A\u0623\u0643\u064A\u062F 2 \u0645\u0646 2</b></div>`;
     } else if (red) {
-      alert = `<div class="alert" role="status"><h2>${icon("check")} \u0627\u0643\u062A\u0645\u0644 \u0627\u0644\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0645\u0632\u062F\u0648\u062C \u0639\u0644\u0649 \u0627\u0644\u0634\u0627\u0634\u0629</h2><p>\u0647\u0630\u0627 \u0644\u0627 \u064A\u0648\u062B\u0651\u0642 \u062A\u062D\u0642\u0642 \u0634\u062E\u0635\u064A\u0646 \u0645\u0633\u062A\u0642\u0644\u064A\u0646. \u062A\u0623\u0643\u062F \u0645\u0646 \u0627\u0643\u062A\u0645\u0627\u0644 \u0625\u062C\u0631\u0627\u0621\u0627\u062A \u0627\u0644\u0645\u0646\u0634\u0623\u0629 \u0642\u0628\u0644 \u062A\u0633\u062C\u064A\u0644 \u0625\u062E\u0631\u0627\u062C \u0627\u0644\u0639\u0628\u0648\u0629.</p></div>`;
+      alert = `<div class="alert verified" role="status"><h2>${icon("check")} \u0627\u0643\u062A\u0645\u0644 \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0633\u062A\u0642\u0644</h2><p>\u062A\u062D\u0642\u0642 <b>${esc(current.verifier?.name || "\u0645\u0648\u0638\u0641 \u0622\u062E\u0631")}</b> \u0645\u0646 \u0627\u0644\u0639\u0628\u0648\u0629 \u0628\u0628\u0637\u0627\u0642\u062A\u0647 \u0648\u0631\u0645\u0632\u0647 \u0627\u0644\u0633\u0631\u064A.</p></div>`;
     }
-    let primary = e ? `<button class="primary" id="next">${icon("scan")} \u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0645\u0633\u062D</button>` : red && step < 2 ? `<button class="primary red" id="check">${icon("check")} \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062A\u062D\u0642\u0642 ${step + 1}</button>` : `<button class="primary" id="take">${icon("box")} \u062A\u0623\u0643\u064A\u062F \u0625\u062E\u0631\u0627\u062C \u0639\u0628\u0648\u0629 \u0648\u0627\u062D\u062F\u0629</button>`;
+    const canTake = !e && (!red || step === 2);
+    const departments = current.departments || operator?.departments || [];
+    const departmentField = canTake ? `<div class="field department-field"><label for="department">\u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u0644\u0645</label><select id="department" required><option value="">\u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645</option>${departments.map((d) => `<option value="${esc(d.id)}" ${d.id === operator?.lastDepartment ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select></div>` : "";
+    let primary = e ? `<button class="primary" id="next">${icon("scan")} \u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0645\u0633\u062D</button>` : red && step === 0 ? `<button class="primary red" id="check">${icon("check")} \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0623\u0648\u0644</button>` : red && step === 1 ? `<button class="primary red" id="check">${icon("shield")} \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0633\u062A\u0642\u0644</button>` : `<button class="primary" id="take">${icon("box")} \u062A\u0623\u0643\u064A\u062F \u0625\u062E\u0631\u0627\u062C \u0639\u0628\u0648\u0629 \u0648\u0627\u062D\u062F\u0629</button>`;
     render(
-      `<div class="result-top"><span class="eyebrow">MEDICATION IDENTIFIED</span>${tags}</div><div class="product cinematic-product"><div><h1>${esc(b.nameAr)}</h1><div class="english" dir="ltr">${esc(b.name)}</div><div class="strength" dir="ltr">${esc(b.strength)} \xB7 ${esc(b.form)}</div></div>${productImage ? `<img src="${esc(assetSrc(productImage))}" alt="\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629 \u0644\u0644\u0645\u0646\u062A\u062C\u060C \u0648\u0644\u064A\u0633\u062A \u062F\u0644\u064A\u0644\u0627\u064B \u0644\u0644\u062A\u062D\u0642\u0642" data-hide-on-error>` : `<div class="image-placeholder">${icon("box")}</div>`}</div><div class="metadata"><div class="datum"><small>\u0631\u0642\u0645 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</small><b dir="ltr">${esc(b.lot)}</b></div><div class="datum"><small>\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0646\u062A\u0647\u0627\u0621</small><b dir="ltr">${fmt(b.expiry)}</b></div><div class="datum"><small>\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0627\u0644\u0645\u062A\u0627\u062D</small><b>${esc(b.quantity)} \u0639\u0628\u0648\u0629</b></div></div>${alert}<div class="actions">${primary}<button class="secondary" id="cancel">\u0625\u0644\u063A\u0627\u0621</button></div><p class="fine">${esc(b.shelf)} \xB7 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0625\u062E\u0631\u0627\u062C \u064A\u062E\u0635\u0645 \u0639\u0628\u0648\u0629 \u0648\u0627\u062D\u062F\u0629 \u0641\u0642\u0637. \u0627\u0644\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629\u061B \u0627\u0639\u062A\u0645\u062F \u0639\u0644\u0649 \u0645\u0644\u0635\u0642 \u0627\u0644\u0639\u0628\u0648\u0629 \u0648\u0627\u0644\u0637\u0644\u0628.</p>`
+      `<div class="result-top"><span class="eyebrow">MEDICATION IDENTIFIED</span>${tags}</div><div class="product cinematic-product"><div><h1>${esc(b.nameAr)}</h1><div class="english" dir="ltr">${esc(b.name)}</div><div class="strength" dir="ltr">${esc(b.strength)} \xB7 ${esc(b.form)}</div></div>${productImage ? `<img src="${esc(assetSrc(productImage))}" alt="\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629 \u0644\u0644\u0645\u0646\u062A\u062C\u060C \u0648\u0644\u064A\u0633\u062A \u062F\u0644\u064A\u0644\u0627\u064B \u0644\u0644\u062A\u062D\u0642\u0642" data-hide-on-error>` : `<div class="image-placeholder">${icon("box")}</div>`}</div><div class="metadata"><div class="datum"><small>\u0631\u0642\u0645 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</small><b dir="ltr">${esc(b.lot)}</b></div><div class="datum"><small>\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0627\u0646\u062A\u0647\u0627\u0621</small><b dir="ltr">${fmt(b.expiry)}</b></div><div class="datum"><small>\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0627\u0644\u0645\u062A\u0627\u062D</small><b>${esc(b.quantity)} \u0639\u0628\u0648\u0629</b></div></div>${alert}${departmentField}<div class="actions">${primary}<button class="secondary" id="cancel">\u0625\u0644\u063A\u0627\u0621</button></div><p class="fine">${esc(b.shelf)} \xB7 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0625\u062E\u0631\u0627\u062C \u064A\u062E\u0635\u0645 \u0639\u0628\u0648\u0629 \u0648\u0627\u062D\u062F\u0629 \u0641\u0642\u0637. \u0627\u0644\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629\u061B \u0627\u0639\u062A\u0645\u062F \u0639\u0644\u0649 \u0645\u0644\u0635\u0642 \u0627\u0644\u0639\u0628\u0648\u0629 \u0648\u0627\u0644\u0637\u0644\u0628.</p>`
     );
     const photo = app.querySelector(".cinematic-product img");
     if (photo)
@@ -4916,11 +5451,18 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     document.querySelector("#cancel").onclick = cancel;
     document.querySelector("#check")?.addEventListener("click", check);
     document.querySelector("#take")?.addEventListener("click", take);
+    document.querySelectorAll("[data-verifier]").forEach(
+      (b2) => b2.onclick = () => {
+        document.querySelector("#verifier-badge").value = b2.dataset.verifier;
+        document.querySelector("#verifier-pin").value = b2.dataset.pin;
+        check();
+      }
+    );
   }
   function message(title, msg, kind = "error", receipt = null) {
     screen = kind;
     render(
-      `<div class="message-icon ${kind === "error" ? "red" : ""}">${icon(kind === "error" ? "alert" : "check")}</div><span class="eyebrow">${kind === "error" ? "VERIFICATION STOPPED" : "STOCK UPDATED"}</span><h1>${esc(title)}</h1><p>${esc(msg)}</p>${receipt ? `<p class="fine">\u0627\u0644\u0645\u062A\u0628\u0642\u064A: ${esc(receipt.remaining)} \u0639\u0628\u0648\u0629 \xB7 ${esc(receipt.lot)}</p>` : ""}<div class="actions"><button id="next" class="primary">${icon("scan")} \u0627\u0644\u0645\u0633\u062D \u0627\u0644\u062A\u0627\u0644\u064A</button></div>`,
+      `<div class="message-icon ${kind === "error" ? "red" : ""}">${icon(kind === "error" ? "alert" : "check")}</div><span class="eyebrow">${kind === "error" ? "VERIFICATION STOPPED" : "STOCK UPDATED"}</span><h1>${esc(title)}</h1><p>${esc(msg)}</p>${receipt ? `<p class="fine">\u0627\u0644\u0645\u062A\u0628\u0642\u064A: ${esc(receipt.remaining)} \u0639\u0628\u0648\u0629 \xB7 ${esc(receipt.lot)}</p>${receipt.department ? `<p class="receipt-who">\u0627\u0644\u0642\u0633\u0645: <b>${esc(receipt.department)}</b> \xB7 \u0627\u0644\u0645\u0634\u063A\u0651\u0644: <b>${esc(receipt.operator)}</b>${receipt.verifier ? ` \xB7 \u0627\u0644\u0645\u0631\u0627\u062C\u0639: <b>${esc(receipt.verifier)}</b>` : ""}</p>` : ""}` : ""}<div class="actions"><button id="next" class="primary">${icon("scan")} \u0627\u0644\u0645\u0633\u062D \u0627\u0644\u062A\u0627\u0644\u064A</button></div>`,
       "message-stage"
     );
     document.querySelector("#next").onclick = ready;
@@ -4941,7 +5483,8 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       showResult();
     } catch (e) {
       current = null;
-      message("\u062A\u0639\u0630\u0651\u0631 \u0627\u0644\u062A\u062D\u0642\u0642", e.message);
+      busy = false;
+      if (!operatorLost(e)) message("\u062A\u0639\u0630\u0651\u0631 \u0627\u0644\u062A\u062D\u0642\u0642", e.message);
     } finally {
       busy = false;
       app.setAttribute("aria-busy", "false");
@@ -4962,25 +5505,43 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       await api("cancel", { session: current.session });
       ready();
     } catch (e) {
-      toast(e.message, true);
       setBusy(false);
+      if (!operatorLost(e)) toast(e.message, true);
     }
   }
   async function check() {
     if (busy || !current) return;
+    const next = current.step + 1, p = { session: current.session, step: next };
+    if (next === 2) {
+      const badge = document.querySelector("#verifier-badge"), pin = document.querySelector("#verifier-pin");
+      if (!badge.value.trim()) {
+        toast("\u064A\u0645\u0633\u062D \u0627\u0644\u0645\u0631\u0627\u062C\u0639 \u0628\u0637\u0627\u0642\u062A\u0647 \u0623\u0648\u0644\u0627\u064B.", true);
+        return badge.focus();
+      }
+      if (!pin.value) {
+        toast("\u064A\u062F\u062E\u0644 \u0627\u0644\u0645\u0631\u0627\u062C\u0639 \u0631\u0645\u0632\u0647 \u0627\u0644\u0633\u0631\u064A.", true);
+        return pin.focus();
+      }
+      p.verifier = { badge: badge.value.trim(), pin: pin.value };
+    }
     setBusy(true);
     try {
-      const v = await api("check", { session: current.session, step: current.step + 1 });
+      const v = await api("check", p);
       if (v.completed) {
         message("\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C", `\u062A\u0645 \u062E\u0635\u0645 \u0639\u0628\u0648\u0629 \u0645\u0646 ${v.completed.name}.`, "success", v.completed);
         current = null;
       } else {
         current.step = v.step;
+        if (v.verifier) current.verifier = v.verifier;
         showResult();
       }
     } catch (e) {
-      if (["NETWORK"].includes(e.code)) toast(e.message, true);
-      else {
+      if (operatorLost(e)) return;
+      if (["NETWORK", "PIN", "LOCKED", "AUTH", "VERIFIER"].includes(e.code)) {
+        toast(e.message, true);
+        const pin = document.querySelector("#verifier-pin");
+        if (pin) pin.value = "";
+      } else {
         current = null;
         message("\u062A\u0639\u0630\u0651\u0631 \u0627\u0644\u062A\u062D\u0642\u0642", e.message);
       }
@@ -4990,9 +5551,15 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
   }
   async function take() {
     if (busy || !current) return;
+    const select = document.querySelector("#department");
+    if (!select?.value) {
+      toast("\u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u0644\u0645 \u0642\u0628\u0644 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0625\u062E\u0631\u0627\u062C.", true);
+      return select?.focus();
+    }
     setBusy(true);
     try {
-      const r = await api("take", { session: current.session });
+      const r = await api("take", { session: current.session, department: select.value });
+      setOperator({ ...operator, lastDepartment: select.value });
       current = null;
       message(
         "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C",
@@ -5001,7 +5568,8 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         r
       );
     } catch (e) {
-      if (e.code === "NETWORK") toast(e.message, true);
+      if (operatorLost(e)) return;
+      if (["NETWORK", "DEPARTMENT"].includes(e.code)) toast(e.message, true);
       else {
         current = null;
         message("\u0644\u0645 \u064A\u0633\u062C\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C", e.message);
@@ -5009,6 +5577,16 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     } finally {
       setBusy(false);
     }
+  }
+  function routeScan(value) {
+    const verifier = document.querySelector("#verifier-badge");
+    if (screen === "signin") {
+      document.querySelector("#badge").value = value.trim();
+      document.querySelector("#pin").focus();
+    } else if (screen === "result" && verifier) {
+      verifier.value = value.trim();
+      document.querySelector("#verifier-pin").focus();
+    } else scan(value);
   }
   document.addEventListener("keydown", (e) => {
     if (adminMode || !info?.authorized || e.metaKey || e.altKey || e.isComposing) return;
@@ -5021,7 +5599,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
         e.preventDefault();
         let value = buffer;
         buffer = "";
-        scan(value);
+        routeScan(value);
       } else if (focused) {
         e.preventDefault();
         scan(manual.value);
@@ -5041,7 +5619,7 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
     }
     if (e.ctrlKey || e.key.length !== 1) return;
     if (focused) return;
-    if (!["idle", "error", "success", "result"].includes(screen)) return;
+    if (!["idle", "error", "success", "result", "signin"].includes(screen)) return;
     let now = performance.now();
     if (now - lastKey > 750) buffer = "";
     lastKey = now;
@@ -5307,8 +5885,9 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       ["recalled", "\u0645\u0633\u062D\u0648\u0628\u0629"]
     ].map(([v, l]) => `<option value="${v}" ${x.status === v ? "selected" : ""}>${l}</option>`).join(
       ""
-    )}</select></div><div class="field"><label for="image">\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629</label><select id="image" name="image">${imgOptions.map(([v, l]) => `<option value="${v}" ${x.image === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></div><div class="checks"><label><input name="lasa" type="checkbox" ${x.lasa ? "checked" : ""}> LASA (\u0645\u062A\u0634\u0627\u0628\u0647\u0629)</label><label><input name="highAlert" type="checkbox" ${x.highAlert ? "checked" : ""}> High Alert</label><label><input name="approved" type="checkbox" ${x.approved ? "checked" : ""}> \u0627\u0639\u062A\u0645\u062F\u062A\u0647\u0627 \u0627\u0644\u0635\u064A\u062F\u0644\u064A\u0629</label></div><div class="form-error" id="form-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon("check")} \u062D\u0641\u0638 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</button>${editing ? '<button type="button" class="secondary" id="clear-edit">\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062A\u0639\u062F\u064A\u0644</button>' : ""}</div></form></div></details><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0627\u062A \u0627\u0644\u0645\u0633\u062C\u0644\u0629 <span class="tag">${d.stock.length}</span></h2><div class="table-wrap"><table><thead><tr><th>\u0627\u0644\u062F\u0648\u0627\u0621</th><th>\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</th><th>\u0627\u0644\u0635\u0644\u0627\u062D\u064A\u0629</th><th>\u0627\u0644\u0643\u0645\u064A\u0629</th><th>\u0627\u0644\u0645\u0644\u0635\u0642</th><th>\u0627\u0644\u062D\u0627\u0644\u0629</th><th></th></tr></thead><tbody>${d.stock.map((b) => `<tr><td>${esc(b.nameAr)} <small dir="ltr">${esc(b.strength)}</small></td><td dir="ltr">${esc(b.lot)}</td><td dir="ltr">${esc(b.expiry)}</td><td>${esc(b.quantity)}</td><td dir="ltr">${esc(b.code)}</td><td>${b.status === "active" ? "\u0645\u062A\u0627\u062D\u0629" : b.status === "held" ? "\u0645\u062D\u062C\u0648\u0632\u0629" : "\u0645\u0633\u062D\u0648\u0628\u0629"} ${b.approved ? "" : "\xB7 \u063A\u064A\u0631 \u0645\u0639\u062A\u0645\u062F\u0629"}</td><td><button data-edit="${esc(b.id)}">\u062A\u0639\u062F\u064A\u0644</button></td></tr>`).join("") || '<tr><td colspan="7">\u0644\u0627 \u062A\u0648\u062C\u062F \u062A\u0634\u063A\u064A\u0644\u0627\u062A</td></tr>'}</tbody></table></div></div></section><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">\u0622\u062E\u0631 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A</h2><div class="table-wrap"><table><thead><tr><th>\u0627\u0644\u0648\u0642\u062A</th><th>\u0627\u0644\u0639\u0645\u0644\u064A\u0629</th><th>\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 / \u0627\u0644\u0645\u0631\u062C\u0639</th><th>\u0627\u0644\u0645\u062A\u0628\u0642\u064A</th></tr></thead><tbody>${d.audit.map((a) => `<tr><td dir="ltr">${esc(new Date(a.at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh" }))}</td><td>${esc({ DISPENSE: "\u0625\u062E\u0631\u0627\u062C \u0639\u0628\u0648\u0629", FEFO_BLOCK: "\u0645\u0646\u0639 FEFO", CHECK_1: "\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0623\u0648\u0644", CHECK_2: "\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u062B\u0627\u0646\u064A", BATCH_ADD: "\u0625\u0636\u0627\u0641\u0629", BATCH_UPDATE: "\u062A\u0639\u062F\u064A\u0644", RECEIVE: "\u0627\u0633\u062A\u0644\u0627\u0645 \u0645\u062E\u0632\u0648\u0646" }[a.event] || a.event)}</td><td dir="ltr">${esc(a.lot || a.batchId || "")}</td><td>${esc(a.remaining ?? "\u2014")}</td></tr>`).join("") || '<tr><td colspan="4">\u0644\u0627 \u062A\u0648\u062C\u062F \u0639\u0645\u0644\u064A\u0627\u062A</td></tr>'}</tbody></table></div></div></section></div>`;
+    )}</select></div><div class="field"><label for="image">\u0635\u0648\u0631\u0629 \u0645\u0631\u062C\u0639\u064A\u0629</label><select id="image" name="image">${imgOptions.map(([v, l]) => `<option value="${v}" ${x.image === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></div><div class="checks"><label><input name="lasa" type="checkbox" ${x.lasa ? "checked" : ""}> LASA (\u0645\u062A\u0634\u0627\u0628\u0647\u0629)</label><label><input name="highAlert" type="checkbox" ${x.highAlert ? "checked" : ""}> High Alert</label><label><input name="approved" type="checkbox" ${x.approved ? "checked" : ""}> \u0627\u0639\u062A\u0645\u062F\u062A\u0647\u0627 \u0627\u0644\u0635\u064A\u062F\u0644\u064A\u0629</label></div><div class="form-error" id="form-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon("check")} \u062D\u0641\u0638 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</button>${editing ? '<button type="button" class="secondary" id="clear-edit">\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062A\u0639\u062F\u064A\u0644</button>' : ""}</div></form></div></details><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0627\u062A \u0627\u0644\u0645\u0633\u062C\u0644\u0629 <span class="tag">${d.stock.length}</span></h2><div class="table-wrap"><table><thead><tr><th>\u0627\u0644\u062F\u0648\u0627\u0621</th><th>\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629</th><th>\u0627\u0644\u0635\u0644\u0627\u062D\u064A\u0629</th><th>\u0627\u0644\u0643\u0645\u064A\u0629</th><th>\u0627\u0644\u0645\u0644\u0635\u0642</th><th>\u0627\u0644\u062D\u0627\u0644\u0629</th><th></th></tr></thead><tbody>${d.stock.map((b) => `<tr><td>${esc(b.nameAr)} <small dir="ltr">${esc(b.strength)}</small></td><td dir="ltr">${esc(b.lot)}</td><td dir="ltr">${esc(b.expiry)}</td><td>${esc(b.quantity)}</td><td dir="ltr">${esc(b.code)}</td><td>${b.status === "active" ? "\u0645\u062A\u0627\u062D\u0629" : b.status === "held" ? "\u0645\u062D\u062C\u0648\u0632\u0629" : "\u0645\u0633\u062D\u0648\u0628\u0629"} ${b.approved ? "" : "\xB7 \u063A\u064A\u0631 \u0645\u0639\u062A\u0645\u062F\u0629"}</td><td><button data-edit="${esc(b.id)}">\u062A\u0639\u062F\u064A\u0644</button></td></tr>`).join("") || '<tr><td colspan="7">\u0644\u0627 \u062A\u0648\u062C\u062F \u062A\u0634\u063A\u064A\u0644\u0627\u062A</td></tr>'}</tbody></table></div></div></section><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">\u0622\u062E\u0631 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A</h2><div class="table-wrap"><table><thead><tr><th>\u0627\u0644\u0648\u0642\u062A</th><th>\u0627\u0644\u0639\u0645\u0644\u064A\u0629</th><th>\u0627\u0644\u062A\u0634\u063A\u064A\u0644\u0629 / \u0627\u0644\u0645\u0631\u062C\u0639</th><th>\u0627\u0644\u0645\u062A\u0628\u0642\u064A</th><th>\u0627\u0644\u0645\u0648\u0638\u0641 / \u0627\u0644\u0642\u0633\u0645</th></tr></thead><tbody>${d.audit.map((a) => `<tr><td dir="ltr">${esc(new Date(a.at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh" }))}</td><td>${esc({ DISPENSE: "\u0625\u062E\u0631\u0627\u062C \u0639\u0628\u0648\u0629", FEFO_BLOCK: "\u0645\u0646\u0639 FEFO", CHECK_1: "\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0623\u0648\u0644", CHECK_2: "\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u062B\u0627\u0646\u064A", BATCH_ADD: "\u0625\u0636\u0627\u0641\u0629", BATCH_UPDATE: "\u062A\u0639\u062F\u064A\u0644", RECEIVE: "\u0627\u0633\u062A\u0644\u0627\u0645 \u0645\u062E\u0632\u0648\u0646", STAFF_LOGIN: "\u062F\u062E\u0648\u0644 \u0645\u0648\u0638\u0641", STAFF_LOGOUT: "\u062E\u0631\u0648\u062C \u0645\u0648\u0638\u0641", STAFF_LOCKED: "\u0625\u064A\u0642\u0627\u0641 \u0628\u0637\u0627\u0642\u0629 \u0645\u0624\u0642\u062A\u0627\u064B", STAFF_ADD: "\u0625\u0636\u0627\u0641\u0629 \u0645\u0648\u0638\u0641", STAFF_UPDATE: "\u062A\u0639\u062F\u064A\u0644 \u0645\u0648\u0638\u0641", DEPARTMENT_ADD: "\u0625\u0636\u0627\u0641\u0629 \u0642\u0633\u0645", DEPARTMENT_UPDATE: "\u062A\u0639\u062F\u064A\u0644 \u0642\u0633\u0645" }[a.event] || a.event)}</td><td dir="ltr">${esc(a.lot || a.batchId || "")}</td><td>${esc(a.remaining ?? "\u2014")}</td><td>${esc(auditWho(a, d)) || "\u2014"}</td></tr>`).join("") || '<tr><td colspan="5">\u0644\u0627 \u062A\u0648\u062C\u062F \u0639\u0645\u0644\u064A\u0627\u062A</td></tr>'}</tbody></table></div></div></section>${staffSection(d)}${departmentSection(d)}</div>`;
     bindIntake();
+    bindStaffAdmin(d);
     document.querySelector("#batch-form").onsubmit = async (e) => {
       e.preventDefault();
       let f = e.target, p = Object.fromEntries(new FormData(f));
@@ -5345,6 +5924,87 @@ window.MEDNOVA_PREVIEW_ASSETS = {"assets/dextrose-saline.webp":"data:image/webp;
       } catch (e) {
         toast(e.message, true);
       }
+    });
+  }
+  function auditWho(a, d) {
+    const name = (id) => d.staff?.find((x) => x.id === id)?.name;
+    return [
+      a.staffName || name(a.staffId),
+      a.verifierName ? "\u0627\u0644\u0645\u0631\u0627\u062C\u0639: " + a.verifierName : "",
+      a.departmentName
+    ].filter(Boolean).join(" \xB7 ");
+  }
+  function staffSection(d) {
+    const x = editingStaff || { role: "nurse", canVerify: false, active: true };
+    const rows = (d.staff || []).map(
+      (m) => `<tr><td>${esc(m.name)}</td><td>${esc(ROLES[m.role] || m.role)}</td><td dir="ltr">${esc(m.badge)}</td><td>${m.canVerify ? "\u0646\u0639\u0645" : "\u0644\u0627"}</td><td>${!m.active ? "\u0645\u0648\u0642\u0648\u0641" : m.locked ? "\u0628\u0637\u0627\u0642\u0629 \u0645\u0648\u0642\u0648\u0641\u0629 \u0645\u0624\u0642\u062A\u0627\u064B" : "\u0646\u0634\u0637"}</td><td><button data-edit-staff="${esc(m.id)}">\u062A\u0639\u062F\u064A\u0644</button></td></tr>`
+    ).join("");
+    return `<section class="stage staff-admin" id="staff-admin"><div class="stage-inner"><span class="eyebrow">STAFF / IDENTITY</span><h2>\u0627\u0644\u0645\u0648\u0638\u0641\u0648\u0646</h2><p class="notice">\u0643\u0644 \u0645\u0648\u0638\u0641 \u064A\u062F\u062E\u0644 \u0645\u062D\u0637\u0629 \u0627\u0644\u0645\u0633\u062D \u0628\u0628\u0637\u0627\u0642\u062A\u0647 \u0648\u0631\u0645\u0632\u0647 \u0627\u0644\u0633\u0631\u064A\u060C \u0648\u064A\u064F\u0633\u062C\u064E\u0651\u0644 \u0627\u0633\u0645\u0647 \u0645\u0639 \u0643\u0644 \u0639\u0645\u0644\u064A\u0629. \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0633\u062A\u0642\u0644 \u0644\u0644\u0623\u062F\u0648\u064A\u0629 \u0639\u0627\u0644\u064A\u0629 \u0627\u0644\u062E\u0637\u0648\u0631\u0629 \u064A\u062A\u0637\u0644\u0628 \u0645\u0648\u0638\u0641\u0627\u064B \u062B\u0627\u0646\u064A\u0627\u064B \u0645\u062E\u0648\u0651\u0644\u0627\u064B.</p><div class="table-wrap"><table><thead><tr><th>\u0627\u0644\u0627\u0633\u0645</th><th>\u0627\u0644\u062F\u0648\u0631</th><th>\u0627\u0644\u0628\u0637\u0627\u0642\u0629</th><th>\u064A\u062A\u062D\u0642\u0642</th><th>\u0627\u0644\u062D\u0627\u0644\u0629</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">\u0644\u0627 \u064A\u0648\u062C\u062F \u0645\u0648\u0638\u0641\u0648\u0646. \u0623\u0636\u0641 \u0623\u0648\u0644 \u0645\u0648\u0638\u0641 \u0623\u062F\u0646\u0627\u0647.</td></tr>'}</tbody></table></div><form id="staff-form" class="admin-form" autocomplete="off"><h3>${editingStaff ? "\u062A\u0639\u062F\u064A\u0644 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0648\u0638\u0641" : "\u0625\u0636\u0627\u0641\u0629 \u0645\u0648\u0638\u0641"}</h3><div class="form-grid"><div class="field"><label for="staff-name">\u0627\u0644\u0627\u0633\u0645</label><input id="staff-name" name="name" required maxlength="80" value="${esc(x.name || "")}"></div><div class="field"><label for="staff-role">\u0627\u0644\u062F\u0648\u0631</label><select id="staff-role" name="role">${Object.entries(
+      ROLES
+    ).map(([v, l]) => `<option value="${v}" ${x.role === v ? "selected" : ""}>${l}</option>`).join(
+      ""
+    )}</select></div><div class="field"><label for="staff-badge">\u0631\u0645\u0632 \u0627\u0644\u0628\u0637\u0627\u0642\u0629 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A\u061B \u064A\u064F\u0646\u0634\u0623 \u062A\u0644\u0642\u0627\u0626\u064A\u0627\u064B)</label><input id="staff-badge" name="badge" dir="ltr" maxlength="40" value="${esc(x.badge || "")}"></div><div class="field"><label for="staff-pin">${editingStaff ? "\u0631\u0645\u0632 \u0633\u0631\u064A \u062C\u062F\u064A\u062F (\u0627\u062A\u0631\u0643\u0647 \u0641\u0627\u0631\u063A\u0627\u064B \u0644\u0644\u0625\u0628\u0642\u0627\u0621)" : "\u0627\u0644\u0631\u0645\u0632 \u0627\u0644\u0633\u0631\u064A (4\u20138 \u0623\u0631\u0642\u0627\u0645)"}</label><input id="staff-pin" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" dir="ltr" ${editingStaff ? "" : "required"}></div></div><div class="checks"><label><input name="canVerify" type="checkbox" ${x.canVerify ? "checked" : ""}> \u0645\u062E\u0648\u0651\u0644 \u0628\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0633\u062A\u0642\u0644</label><label><input name="active" type="checkbox" ${x.active ? "checked" : ""}> \u0646\u0634\u0637</label></div><div class="form-error" id="staff-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon("check")} \u062D\u0641\u0638 \u0627\u0644\u0645\u0648\u0638\u0641</button>${editingStaff ? '<button type="button" class="secondary" id="clear-staff">\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062A\u0639\u062F\u064A\u0644</button>' : ""}</div></form></div></section>`;
+  }
+  function departmentSection(d) {
+    const x = editingDepartment || { active: true };
+    const rows = (d.departments || []).map(
+      (dep) => `<tr><td>${esc(dep.name)}</td><td>${dep.active ? "\u0646\u0634\u0637" : "\u0645\u0648\u0642\u0648\u0641"}</td><td><button data-edit-department="${esc(dep.id)}">\u062A\u0639\u062F\u064A\u0644</button></td></tr>`
+    ).join("");
+    return `<section class="stage" id="department-admin"><div class="stage-inner"><span class="eyebrow">WARDS / DESTINATION</span><h2>\u0627\u0644\u0623\u0642\u0633\u0627\u0645 \u0627\u0644\u0645\u0633\u062A\u0644\u0645\u0629</h2><p class="notice">\u064A\u062E\u062A\u0627\u0631 \u0627\u0644\u0645\u0634\u063A\u0651\u0644 \u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u0644\u0645 \u0642\u0628\u0644 \u062A\u0623\u0643\u064A\u062F \u0643\u0644 \u0625\u062E\u0631\u0627\u062C.</p><div class="table-wrap"><table><thead><tr><th>\u0627\u0644\u0642\u0633\u0645</th><th>\u0627\u0644\u062D\u0627\u0644\u0629</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="3">\u0644\u0627 \u062A\u0648\u062C\u062F \u0623\u0642\u0633\u0627\u0645. \u0644\u0646 \u064A\u0645\u0643\u0646 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0625\u062E\u0631\u0627\u062C \u0642\u0628\u0644 \u0625\u0636\u0627\u0641\u0629 \u0642\u0633\u0645.</td></tr>'}</tbody></table></div><form id="department-form" class="admin-form inline-form" autocomplete="off"><div class="field"><label for="department-name">${editingDepartment ? "\u062A\u0639\u062F\u064A\u0644 \u0627\u0633\u0645 \u0627\u0644\u0642\u0633\u0645" : "\u0642\u0633\u0645 \u062C\u062F\u064A\u062F"}</label><input id="department-name" name="name" required maxlength="60" value="${esc(x.name || "")}"></div><label class="inline-check"><input name="active" type="checkbox" ${x.active ? "checked" : ""}> \u0646\u0634\u0637</label><button class="primary" style="flex:none">${icon("check")} \u062D\u0641\u0638</button>${editingDepartment ? '<button type="button" class="secondary" id="clear-department">\u0625\u0644\u063A\u0627\u0621</button>' : ""}<div class="form-error" id="department-error" role="alert"></div></form></div></section>`;
+  }
+  function bindStaffAdmin(d) {
+    const reload = async (msg, anchor) => {
+      toast(msg);
+      await adminPage();
+      document.querySelector(anchor)?.scrollIntoView({ block: "start" });
+    };
+    document.querySelector("#staff-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target, p = Object.fromEntries(new FormData(f));
+      p.canVerify = f.elements.canVerify.checked;
+      p.active = f.elements.active.checked;
+      if (editingStaff) p.id = editingStaff.id;
+      try {
+        const r = await api("staff-save", p);
+        editingStaff = null;
+        await reload(`\u062A\u0645 \u062D\u0641\u0638 \u0627\u0644\u0645\u0648\u0638\u0641 \xB7 \u0627\u0644\u0628\u0637\u0627\u0642\u0629 ${r.staff.badge}`, "#staff-admin");
+      } catch (err) {
+        document.querySelector("#staff-error").textContent = err.message;
+      }
+    };
+    document.querySelector("#department-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target, p = { name: f.elements.name.value, active: f.elements.active.checked };
+      if (editingDepartment) p.id = editingDepartment.id;
+      try {
+        await api("department-save", p);
+        editingDepartment = null;
+        await reload("\u062A\u0645 \u062D\u0641\u0638 \u0627\u0644\u0642\u0633\u0645", "#department-admin");
+      } catch (err) {
+        document.querySelector("#department-error").textContent = err.message;
+      }
+    };
+    document.querySelectorAll("[data-edit-staff]").forEach(
+      (b) => b.onclick = async () => {
+        editingStaff = d.staff.find((x) => x.id === b.dataset.editStaff);
+        await adminPage();
+        document.querySelector("#staff-form")?.scrollIntoView({ block: "center" });
+      }
+    );
+    document.querySelectorAll("[data-edit-department]").forEach(
+      (b) => b.onclick = async () => {
+        editingDepartment = d.departments.find((x) => x.id === b.dataset.editDepartment);
+        await adminPage();
+        document.querySelector("#department-form")?.scrollIntoView({ block: "center" });
+      }
+    );
+    document.querySelector("#clear-staff")?.addEventListener("click", () => {
+      editingStaff = null;
+      adminPage();
+    });
+    document.querySelector("#clear-department")?.addEventListener("click", () => {
+      editingDepartment = null;
+      adminPage();
     });
   }
   function showAbout() {

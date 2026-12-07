@@ -11,3 +11,10 @@
 - Standalone preview rebuilt from v2.2 sources; all views load in Chromium with no errors.
 - Still NOT RUN: physical scanner, Vercel/Neon deployment of these changes, live-mode browser flow behind HTTPS, penetration test.
 
+## V2.3 staff identity (2026-12-07)
+- `npm test`: unit, HTTP and schema tests pass (see CI). `npm run test:db` on local PostgreSQL 16: both tests pass, including failed-PIN counts surviving refused requests and a full independent double check persisted.
+- Upgrade path: a version 1 database (existing demo scope and audit rows) started on this release gained the two tables and the demo staff and departments, and kept its data.
+- Chromium against the real server and database: sign-in via scanned badge, wrong-PIN message, LASA flow refusing the operator as their own verifier and refusing a non-authorised technician, pharmacist verification, department required, receipt shows department, operator and verifier; last department preselected; FEFO block; sign-out; admin adds staff and a department; audit shows who and where.
+- Standalone preview: the same flow plus lockout after 5 wrong PINs, desktop and 390 px mobile, no page errors, no horizontal overflow.
+- NOT RUN: physical badge scanner, Neon/Vercel deployment of this release, live mode behind HTTPS.
+
