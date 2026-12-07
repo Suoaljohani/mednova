@@ -1,0 +1,204 @@
+/* Staff identity: operator bar, sign-in, independent verifier, receiving department. */
+
+.operator-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid #fff;
+  border-radius: 18px;
+  background: #ffffffc4;
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  color: var(--ink);
+}
+.operator-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.operator-who svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.operator-who > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.operator-who b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.operator-who small {
+  color: var(--muted);
+}
+.operator-bar .secondary {
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.signin-form {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 420px);
+  margin: 26px 0 8px;
+}
+.signin-form input,
+.verifier-fields input {
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  padding: 12px 14px;
+  background: #fff;
+}
+.signin-form .primary {
+  margin-top: 4px;
+}
+.signin-form .form-error:empty {
+  display: none;
+}
+
+.verifier-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 14px 0 10px;
+}
+.verifier-fields label {
+  color: inherit;
+}
+.demo-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+.demo-inline button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #eab9c3;
+  border-radius: 10px;
+  background: #fff;
+  color: #85172c;
+  font-weight: 700;
+}
+
+.alert.verified {
+  background: var(--mint);
+  border-color: #b9dcdc;
+  color: #0d5a60;
+}
+/* FEFO is a hard stop, not advice: mark it with a solid edge. */
+.department-field {
+  margin: 14px 0 4px;
+}
+.department-field label {
+  font-size: 13px;
+  color: var(--ink);
+}
+.department-field select {
+  font-size: 17px;
+  font-weight: 700;
+  padding: 12px 14px;
+  background: #fff;
+  border-color: #c7d8e3;
+}
+
+.receipt-who {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.receipt-who b {
+  color: var(--ink);
+}
+
+.admin-form {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.admin-form h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+.admin-form .form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.inline-form .field {
+  flex: 1 1 220px;
+}
+.inline-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  font-size: 13px;
+}
+.inline-form .form-error {
+  flex-basis: 100%;
+}
+
+@media (max-width: 640px) {
+  .operator-bar {
+    font-size: 13px;
+  }
+  .operator-who small {
+    display: none;
+  }
+}
+
+/* Administrator identity on every admin page */
+.admin-bar {
+  max-width: 1320px;
+  width: calc(100% - 48px);
+  margin: 0 auto 14px;
+}
+.admin-bar.shared {
+  background: #fff0f2;
+  border-color: #e9b3bd;
+  color: #85172c;
+}
+.admin-bar .shared-tag {
+  color: #a51f38;
+  font-weight: 700;
+}
+.shared-key {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.shared-key summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #536a7d;
+}
+.shared-key form {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+@media (max-width: 520px) {
+  .admin-bar {
+    width: calc(100% - 20px);
+  }
+}
