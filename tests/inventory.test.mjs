@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { newState, processRequest } from '../public/engine.mjs';
 import { today } from '../public/core.mjs';
 import { dayOf, lowStock } from '../public/inventory.mjs';
-import { callAs, pins } from './helpers.mjs';
+import { adminSession, callAs, pins } from './helpers.mjs';
 
 const kiosk = { role: 'kiosk', id: 'station-1', location: 'MAIN', demo: true };
 const admin = { role: 'admin', id: 'admin', location: 'MAIN', demo: true };
-const run = (s, action, p = {}) => processRequest(s, action, p, admin, pins);
+const run = (s, action, p = {}) => processRequest(s, action, p, adminSession(s, admin), pins);
 const station = (s, action, p = {}) => callAs(s, action, p, kiosk);
 const refused = code => e => e.code === code;
 const qty = (s, id) => s.stock.find(b => b.id === id).quantity;

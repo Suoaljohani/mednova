@@ -95,9 +95,30 @@ let demoState = null;
 function loadDemo() {
   try {
     let s = localStorage.getItem(key);
-    if (s) return JSON.parse(s);
+    if (s) {
+      s = JSON.parse(s);
+      // Saved before administrator sign-in existed: the demo pharmacist administers.
+      if (!s.staff?.some(x => x.canAdmin)) {
+        const pharm = s.staff?.find(x => x.id === 'DEMO-PHARM');
+        if (pharm) pharm.canAdmin = true;
+      }
+      return s;
+    }
   } catch {}
   return demoState || newState(true, previewPins);
+}
+// Preview only: the administrator session token, kept for this browser tab.
+const adminKey = 'mednova.admin.v1';
+let previewAdmin = null;
+try {
+  previewAdmin = sessionStorage.getItem(adminKey);
+} catch {}
+function setPreviewAdmin(token) {
+  previewAdmin = token;
+  try {
+    if (token) sessionStorage.setItem(adminKey, token);
+    else sessionStorage.removeItem(adminKey);
+  } catch {}
 }
 demoState = staticDemo ? loadDemo() : null;
 async function api(action, p = {}) {
@@ -105,16 +126,25 @@ async function api(action, p = {}) {
   if (staticDemo) {
     const work = () => {
       demoState = loadDemo();
-      const actor = {
-        id: 'demo-device',
-        role: adminMode ? 'admin' : 'kiosk',
-        location: 'MAIN',
-        demo: true,
-      };
+      const base = { id: 'demo-device', location: 'MAIN', demo: true };
+      let actor = adminMode
+        ? { ...base, role: 'admin', session: previewAdmin, client: 'demo-device' }
+        : { ...base, role: 'kiosk' };
+      // The same sign-in, whoami and sign-out the server performs.
+      let step = action;
+      if (action === 'admin-login') {
+        if (p.badge === undefined)
+          throw new SafetyError('AUTH', 'النسخة التجريبية تستخدم بطاقة المسؤول.');
+        step = 'admin-signin';
+        actor = { ...base, role: 'signin' };
+      } else if (action === 'logout') step = 'admin-signout';
+      else if (action === 'status') step = 'admin-whoami';
       // Some refusals still change state (a wrong PIN is counted): save, then refuse.
       let result, refusal;
       try {
-        result = processRequest(demoState, action, p, actor, previewPins);
+        result = processRequest(demoState, step, p, actor, previewPins);
+        if (step === 'admin-signin') setPreviewAdmin(result.session);
+        if (step === 'admin-signout') setPreviewAdmin(null);
       } catch (e) {
         if (!e?.persist) throw e;
         refusal = e;
@@ -594,14 +624,68 @@ document.querySelector('#wake').onclick = awake;
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) awake();
 });
-function authForm(role) {
+// Administrator sign-in: own badge and PIN; the shared key only for setup or emergencies.
+function adminSignIn(note = '') {
   screen = 'auth';
-  const isAdmin = role === 'admin';
-  app.innerHTML = `<section class="stage" style="width:min(100%,560px)"><div class="stage-inner"><span class="eyebrow">${isAdmin ? 'ADMIN ACCESS' : 'DEVICE SETUP'}</span><h1>${isAdmin ? 'إدارة المخزون' : 'تهيئة محطة المسح'}</h1><p class="notice">${isAdmin ? 'الدخول مخصص للمسؤول المخوّل.' : 'تهيئة الجهاز مرة واحدة بواسطة مسؤول مخوّل، ثم يفتح مباشرة دون تسجيل دخول يومي.'}</p><form id="auth-form"><div class="field"><label for="secret">${isAdmin ? 'رمز الإدارة' : 'رمز تهيئة الجهاز'}</label><input id="secret" type="password" autocomplete="current-password" required></div><div id="auth-error" class="form-error" role="alert"></div><button class="primary" style="width:100%">${isAdmin ? 'دخول الإدارة' : 'تفعيل المحطة'}</button></form></div></section>`;
+  adminBar();
+  const demo = info?.mode === 'demo';
+  app.innerHTML = `<section class="stage admin-signin" style="width:min(100%,600px)"><div class="stage-inner"><span class="eyebrow">دخول الإدارة</span><h1>إدارة المخزون</h1><p class="notice">ادخل ببطاقتك ورمزك السري. يُسجَّل اسمك مع كل تعديل في المخزون والموظفين والأقسام.</p><form id="admin-signin" class="signin-form" autocomplete="off"><div class="field"><label for="admin-badge">بطاقة المسؤول</label><input id="admin-badge" name="badge" dir="ltr" autocapitalize="characters" spellcheck="false" required></div><div class="field"><label for="admin-pin">الرمز السري</label><input id="admin-pin" name="pin" type="password" inputmode="numeric" maxlength="8" dir="ltr" required></div><div id="auth-error" class="form-error" role="alert">${esc(note)}</div><button class="primary" style="width:100%">${icon('check')} دخول الإدارة</button></form>${demo ? `<div class="demo-inline"><span>دخول تجريبي:</span><button type="button" id="demo-admin">صيدلي تجريبي · <span dir="ltr">1357</span></button></div>` : ''}<p class="fine">تنتهي الجلسة بعد 30 دقيقة دون استخدام، وبعد 8 ساعات في كل الأحوال.</p>${
+    demo
+      ? ''
+      : `<details class="shared-key"><summary>الدخول بالرمز المشترك (إعداد أولي أو طوارئ)</summary><form id="key-signin" autocomplete="off"><p class="fine">قبل تعيين أي مسؤول ببطاقة، يُستخدم الرمز المشترك مرة واحدة لإضافة المسؤولين. بعدها يُقبل للطوارئ فقط: يلزم السبب، وتنتهي الجلسة خلال ساعة، ويُعلَّم كل سجل بأنه دخول طارئ.</p><div class="field"><label for="secret">رمز الإدارة المشترك</label><input id="secret" name="secret" type="password" autocomplete="current-password" required></div><div class="field"><label for="key-name">اسمك الكامل</label><input id="key-name" name="name" required maxlength="80"></div><div class="field"><label for="key-reason">سبب الدخول الطارئ</label><input id="key-reason" name="reason" maxlength="200"></div><div id="key-error" class="form-error" role="alert"></div><button class="secondary" style="width:100%">دخول بالرمز المشترك</button></form></details>`
+  }</div></section>`;
+  const go = async (p, errorEl) => {
+    try {
+      await api('admin-login', p);
+      location.reload();
+    } catch (err) {
+      document.querySelector(errorEl).textContent = err.message;
+    }
+  };
+  const form = document.querySelector('#admin-signin');
+  form.onsubmit = e => {
+    e.preventDefault();
+    go({ badge: form.badge.value.trim(), pin: form.pin.value }, '#auth-error');
+  };
+  document
+    .querySelector('#demo-admin')
+    ?.addEventListener('click', () => go({ badge: 'MNS-DEMO-PHARM', pin: '1357' }, '#auth-error'));
+  const key = document.querySelector('#key-signin');
+  if (key)
+    key.onsubmit = e => {
+      e.preventDefault();
+      go(
+        { secret: key.secret.value, name: key.name.value, reason: key.reason.value },
+        '#key-error',
+      );
+    };
+  form.badge.focus();
+}
+// Who is administering, on every admin page; shared-key sessions are marked in red.
+function adminBar() {
+  let bar = document.querySelector('#admin-bar');
+  const who = info?.admin;
+  if (!adminMode || !who || screen === 'auth') return bar?.remove();
+  if (!bar) {
+    bar = Object.assign(document.createElement('div'), { id: 'admin-bar' });
+    app.before(bar);
+  }
+  bar.className = 'operator-bar admin-bar' + (who.shared ? ' shared' : '');
+  bar.setAttribute('role', 'status');
+  bar.innerHTML = `<span class="operator-who">${icon('shield')} <span>المسؤول</span> <b>${esc(who.name)}</b>${who.shared ? `<small class="shared-tag">${who.emergency ? 'دخول طارئ بالرمز المشترك · ينتهي خلال ساعة' : 'إعداد أولي بالرمز المشترك · أضف المسؤولين ببطاقاتهم'}</small>` : ''}</span><button class="secondary" id="admin-sign-out">تسجيل الخروج</button>`;
+  bar.querySelector('#admin-sign-out').onclick = async () => {
+    await api('logout').catch(() => {});
+    location.reload();
+  };
+}
+function authForm(role) {
+  if (role === 'admin') return adminSignIn();
+  screen = 'auth';
+  app.innerHTML = `<section class="stage" style="width:min(100%,560px)"><div class="stage-inner"><span class="eyebrow">تهيئة الجهاز</span><h1>تهيئة محطة المسح</h1><p class="notice">تهيئة الجهاز مرة واحدة بواسطة مسؤول مخوّل، ثم يفتح مباشرة دون تسجيل دخول يومي.</p><form id="auth-form"><div class="field"><label for="secret">رمز تهيئة الجهاز</label><input id="secret" type="password" autocomplete="current-password" required></div><div id="auth-error" class="form-error" role="alert"></div><button class="primary" style="width:100%">تفعيل المحطة</button></form></div></section>`;
   document.querySelector('#auth-form').onsubmit = async e => {
     e.preventDefault();
     try {
-      await api(isAdmin ? 'admin-login' : 'enroll', { secret: e.target.secret.value });
+      await api('enroll', { secret: e.target.secret.value });
       location.reload();
     } catch (err) {
       document.querySelector('#auth-error').textContent = err.message;
@@ -912,7 +996,7 @@ async function adminPage() {
         `<div class="field"><label for="${k}">${l}</label><input id="${k}" name="${k}" type="${t}" ${k === 'gtin' ? '' : 'required'} ${t === 'number' ? 'min="0" max="1000000" step="1"' : ''} value="${esc(x[k] ?? '')}"></div>`,
     )
     .join('');
-  app.innerHTML = `<div class="admin"><div class="admin-head"><div><span class="eyebrow">INVENTORY CONTROL</span><h1>إدارة المخزون</h1></div><div class="admin-actions"><a class="secondary" href="?admin=1&view=assets">${icon('box')} مكتبة الصور</a><a class="secondary" href="${operationsHref()}">${icon('check')} الجرد والسحب والتقارير</a><a class="secondary analytics-link" href="${analyticsHref()}">${icon('box')} التحليلات</a><a class="secondary" href="${staticDemo ? '?demo=1' : './'}">${icon('arrow')} محطة المسح</a>${staticDemo ? '' : '<button id="logout" class="secondary">خروج</button>'}</div></div>${d.lowStock?.length ? `<div class="ops-alert" role="status">${icon('alert')} عند حد إعادة الطلب أو أقل: ${d.lowStock.map(x => `${esc(x.nameAr)} (${esc(x.available)}/${esc(x.min)})`).join('، ')} · <a href="${operationsHref('par')}">عرض</a></div>` : ''}<section class="stage intake-stage"><div class="stage-inner"><div class="intake-top"><div><span class="eyebrow">SMART INTAKE / GS1</span><h2>استلام الأدوية بالباركود</h2><p class="notice">امسح العبوة أولاً. سيسترجع النظام بيانات الصنف والتشغيلة ويطلب الناقص فقط.</p></div><span class="picon">${icon('scan')}</span></div><form class="manual intake-scan" id="intake-scan"><span class="picon">${icon('scan')}</span><input id="intake-raw" name="raw" aria-label="باركود الاستلام" placeholder="GTIN / GS1 DataMatrix / MN-" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" inputmode="text"><button type="submit">قراءة</button></form><div class="intake-status" id="intake-status" role="status"><span class="dot"></span> جاهز للمسح • قارئ USB / Bluetooth</div><div id="intake-result"></div></div></section><details class="stage manual-admin" ${editing ? 'open' : ''}><summary>الإدخال اليدوي / تعديل تشغيلة</summary><div class="stage-inner"><h2 style="margin:0 0 12px">${editing ? 'تحديث تشغيلة' : 'إضافة تشغيلة'}</h2><p class="notice">تسجيل الاسم والتركيز والشكل والتشغيلة والصلاحية بدقة. لا يعتمد تصنيف الخطورة أو الصور إلا المسؤول الصيدلي.</p><form id="batch-form"><div class="fields">${fields}<div class="field"><label for="status">حالة التشغيلة</label><select id="status" name="status">${(x.status ===
+  app.innerHTML = `<div class="admin"><div class="admin-head"><div><span class="eyebrow">INVENTORY CONTROL</span><h1>إدارة المخزون</h1></div><div class="admin-actions"><a class="secondary" href="?admin=1&view=assets">${icon('box')} مكتبة الصور</a><a class="secondary" href="${operationsHref()}">${icon('check')} الجرد والسحب والتقارير</a><a class="secondary analytics-link" href="${analyticsHref()}">${icon('box')} التحليلات</a><a class="secondary" href="${staticDemo ? '?demo=1' : './'}">${icon('arrow')} محطة المسح</a></div></div>${d.lowStock?.length ? `<div class="ops-alert" role="status">${icon('alert')} عند حد إعادة الطلب أو أقل: ${d.lowStock.map(x => `${esc(x.nameAr)} (${esc(x.available)}/${esc(x.min)})`).join('، ')} · <a href="${operationsHref('par')}">عرض</a></div>` : ''}<section class="stage intake-stage"><div class="stage-inner"><div class="intake-top"><div><span class="eyebrow">SMART INTAKE / GS1</span><h2>استلام الأدوية بالباركود</h2><p class="notice">امسح العبوة أولاً. سيسترجع النظام بيانات الصنف والتشغيلة ويطلب الناقص فقط.</p></div><span class="picon">${icon('scan')}</span></div><form class="manual intake-scan" id="intake-scan"><span class="picon">${icon('scan')}</span><input id="intake-raw" name="raw" aria-label="باركود الاستلام" placeholder="GTIN / GS1 DataMatrix / MN-" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" inputmode="text"><button type="submit">قراءة</button></form><div class="intake-status" id="intake-status" role="status"><span class="dot"></span> جاهز للمسح • قارئ USB / Bluetooth</div><div id="intake-result"></div></div></section><details class="stage manual-admin" ${editing ? 'open' : ''}><summary>الإدخال اليدوي / تعديل تشغيلة</summary><div class="stage-inner"><h2 style="margin:0 0 12px">${editing ? 'تحديث تشغيلة' : 'إضافة تشغيلة'}</h2><p class="notice">تسجيل الاسم والتركيز والشكل والتشغيلة والصلاحية بدقة. لا يعتمد تصنيف الخطورة أو الصور إلا المسؤول الصيدلي.</p><form id="batch-form"><div class="fields">${fields}<div class="field"><label for="status">حالة التشغيلة</label><select id="status" name="status">${(x.status ===
   'recalled'
     ? [['recalled', 'مسحوبة · يُلغى السحب من شاشة العمليات']]
     : [
@@ -923,7 +1007,7 @@ async function adminPage() {
     .map(([v, l]) => `<option value="${v}" ${x.status === v ? 'selected' : ''}>${l}</option>`)
     .join(
       '',
-    )}</select></div><div class="field"><label for="image">صورة مرجعية</label><select id="image" name="image">${imgOptions.map(([v, l]) => `<option value="${v}" ${x.image === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div><div class="checks"><label><input name="lasa" type="checkbox" ${x.lasa ? 'checked' : ''}> LASA (متشابهة)</label><label><input name="highAlert" type="checkbox" ${x.highAlert ? 'checked' : ''}> High Alert</label><label><input name="approved" type="checkbox" ${x.approved ? 'checked' : ''}> اعتمدتها الصيدلية</label></div><div class="form-error" id="form-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon('check')} حفظ التشغيلة</button>${editing ? '<button type="button" class="secondary" id="clear-edit">إلغاء التعديل</button>' : ''}</div></form></div></details><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">التشغيلات المسجلة <span class="tag">${d.stock.length}</span></h2><div class="table-wrap"><table><thead><tr><th>الدواء</th><th>التشغيلة</th><th>الصلاحية</th><th>الكمية</th><th>الملصق</th><th>الحالة</th><th></th></tr></thead><tbody>${d.stock.map(b => `<tr><td>${esc(b.nameAr)} <small dir="ltr">${esc(b.strength)}</small></td><td dir="ltr">${esc(b.lot)}</td><td dir="ltr">${esc(b.expiry)}</td><td>${esc(b.quantity)}</td><td dir="ltr">${esc(b.code)}</td><td>${b.status === 'active' ? 'متاحة' : b.status === 'held' ? 'محجوزة' : 'مسحوبة'} ${b.approved ? '' : '· غير معتمدة'}</td><td><button data-edit="${esc(b.id)}">تعديل</button></td></tr>`).join('') || '<tr><td colspan="7">لا توجد تشغيلات</td></tr>'}</tbody></table></div></div></section><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">آخر العمليات</h2><div class="table-wrap"><table><thead><tr><th>الوقت</th><th>العملية</th><th>التشغيلة / المرجع</th><th>المتبقي</th><th>الموظف / القسم</th></tr></thead><tbody>${d.audit.map(a => `<tr><td dir="ltr">${esc(new Date(a.at).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh' }))}</td><td>${esc({ DISPENSE: 'إخراج عبوة', FEFO_BLOCK: 'منع FEFO', CHECK_1: 'التحقق الأول', CHECK_2: 'التحقق الثاني', BATCH_ADD: 'إضافة', BATCH_UPDATE: 'تعديل', RECEIVE: 'استلام مخزون', STAFF_LOGIN: 'دخول موظف', STAFF_LOGOUT: 'خروج موظف', STAFF_LOCKED: 'إيقاف بطاقة مؤقتاً', STAFF_ADD: 'إضافة موظف', STAFF_UPDATE: 'تعديل موظف', DEPARTMENT_ADD: 'إضافة قسم', DEPARTMENT_UPDATE: 'تعديل قسم', RECALL: 'سحب تشغيلة', RECALL_LIFT: 'إلغاء سحب', RECALL_BLOCK: 'منع صرف تشغيلة مسحوبة', STOCK_COUNT: 'تعديل بالجرد', STOCKTAKE: 'جرد', PAR_SET: 'حد إعادة الطلب' }[a.event] || a.event)}</td><td dir="ltr">${esc(a.lot || a.batchId || '')}</td><td>${esc(a.remaining ?? '—')}</td><td>${esc(auditWho(a, d)) || '—'}</td></tr>`).join('') || '<tr><td colspan="5">لا توجد عمليات</td></tr>'}</tbody></table></div></div></section>${staffSection(d)}${departmentSection(d)}</div>`;
+    )}</select></div><div class="field"><label for="image">صورة مرجعية</label><select id="image" name="image">${imgOptions.map(([v, l]) => `<option value="${v}" ${x.image === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div><div class="checks"><label><input name="lasa" type="checkbox" ${x.lasa ? 'checked' : ''}> LASA (متشابهة)</label><label><input name="highAlert" type="checkbox" ${x.highAlert ? 'checked' : ''}> High Alert</label><label><input name="approved" type="checkbox" ${x.approved ? 'checked' : ''}> اعتمدتها الصيدلية</label></div><div class="form-error" id="form-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon('check')} حفظ التشغيلة</button>${editing ? '<button type="button" class="secondary" id="clear-edit">إلغاء التعديل</button>' : ''}</div></form></div></details><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">التشغيلات المسجلة <span class="tag">${d.stock.length}</span></h2><div class="table-wrap"><table><thead><tr><th>الدواء</th><th>التشغيلة</th><th>الصلاحية</th><th>الكمية</th><th>الملصق</th><th>الحالة</th><th></th></tr></thead><tbody>${d.stock.map(b => `<tr><td>${esc(b.nameAr)} <small dir="ltr">${esc(b.strength)}</small></td><td dir="ltr">${esc(b.lot)}</td><td dir="ltr">${esc(b.expiry)}</td><td>${esc(b.quantity)}</td><td dir="ltr">${esc(b.code)}</td><td>${b.status === 'active' ? 'متاحة' : b.status === 'held' ? 'محجوزة' : 'مسحوبة'} ${b.approved ? '' : '· غير معتمدة'}</td><td><button data-edit="${esc(b.id)}">تعديل</button></td></tr>`).join('') || '<tr><td colspan="7">لا توجد تشغيلات</td></tr>'}</tbody></table></div></div></section><section class="stage"><div class="stage-inner"><h2 style="margin:0 0 12px">آخر العمليات</h2><div class="table-wrap"><table><thead><tr><th>الوقت</th><th>العملية</th><th>التشغيلة / المرجع</th><th>المتبقي</th><th>الموظف / القسم</th></tr></thead><tbody>${d.audit.map(a => `<tr><td dir="ltr">${esc(new Date(a.at).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh' }))}</td><td>${esc({ DISPENSE: 'إخراج عبوة', FEFO_BLOCK: 'منع FEFO', CHECK_1: 'التحقق الأول', CHECK_2: 'التحقق الثاني', BATCH_ADD: 'إضافة', BATCH_UPDATE: 'تعديل', RECEIVE: 'استلام مخزون', STAFF_LOGIN: 'دخول موظف', STAFF_LOGOUT: 'خروج موظف', STAFF_LOCKED: 'إيقاف بطاقة مؤقتاً', STAFF_ADD: 'إضافة موظف', STAFF_UPDATE: 'تعديل موظف', DEPARTMENT_ADD: 'إضافة قسم', DEPARTMENT_UPDATE: 'تعديل قسم', RECALL: 'سحب تشغيلة', RECALL_LIFT: 'إلغاء سحب', RECALL_BLOCK: 'منع صرف تشغيلة مسحوبة', STOCK_COUNT: 'تعديل بالجرد', STOCKTAKE: 'جرد', PAR_SET: 'حد إعادة الطلب', ADMIN_LOGIN: 'دخول الإدارة', ADMIN_LOGOUT: 'خروج الإدارة', ADMIN_BOOTSTRAP: 'إعداد أولي بالرمز المشترك', ADMIN_EMERGENCY: 'دخول طارئ بالرمز المشترك' }[a.event] || a.event)}</td><td dir="ltr">${esc(a.lot || a.batchId || '')}</td><td>${esc(a.remaining ?? '—')}</td><td>${esc(auditWho(a, d)) || '—'}</td></tr>`).join('') || '<tr><td colspan="5">لا توجد عمليات</td></tr>'}</tbody></table></div></div></section>${staffSection(d)}${departmentSection(d)}</div>`;
   bindIntake();
   bindStaffAdmin(d);
   document.querySelector('#batch-form').onsubmit = async e => {
@@ -957,20 +1041,15 @@ async function adminPage() {
     editing = null;
     adminPage();
   });
-  document.querySelector('#logout')?.addEventListener('click', async () => {
-    try {
-      await api('logout');
-      location.reload();
-    } catch (e) {
-      toast(e.message, true);
-    }
-  });
 }
 
 // Who did it and where, for the audit table. Names are stored on dispensing records.
 function auditWho(a, d) {
   const name = id => d.staff?.find(x => x.id === id)?.name;
   return [
+    a.adminName
+      ? `المسؤول: ${a.adminName}${a.emergency ? ' (طارئ)' : a.sharedKey ? ' (رمز مشترك)' : ''}`
+      : '',
     a.staffName || name(a.staffId),
     a.verifierName ? 'المراجع: ' + a.verifierName : '',
     a.departmentName,
@@ -983,16 +1062,16 @@ function staffSection(d) {
   const rows = (d.staff || [])
     .map(
       m =>
-        `<tr><td>${esc(m.name)}</td><td>${esc(ROLES[m.role] || m.role)}</td><td dir="ltr">${esc(m.badge)}</td><td>${m.canVerify ? 'نعم' : 'لا'}</td><td>${!m.active ? 'موقوف' : m.locked ? 'بطاقة موقوفة مؤقتاً' : 'نشط'}</td><td><button data-edit-staff="${esc(m.id)}">تعديل</button></td></tr>`,
+        `<tr><td>${esc(m.name)}</td><td>${esc(ROLES[m.role] || m.role)}</td><td dir="ltr">${esc(m.badge)}</td><td>${m.canVerify ? 'نعم' : 'لا'}</td><td>${m.canAdmin ? 'نعم' : 'لا'}</td><td>${!m.active ? 'موقوف' : m.locked ? 'بطاقة موقوفة مؤقتاً' : 'نشط'}</td><td><button data-edit-staff="${esc(m.id)}">تعديل</button></td></tr>`,
     )
     .join('');
-  return `<section class="stage staff-admin" id="staff-admin"><div class="stage-inner"><span class="eyebrow">STAFF / IDENTITY</span><h2>الموظفون</h2><p class="notice">كل موظف يدخل محطة المسح ببطاقته ورمزه السري، ويُسجَّل اسمه مع كل عملية. التحقق المستقل للأدوية عالية الخطورة يتطلب موظفاً ثانياً مخوّلاً.</p><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>الدور</th><th>البطاقة</th><th>يتحقق</th><th>الحالة</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">لا يوجد موظفون. أضف أول موظف أدناه.</td></tr>'}</tbody></table></div><form id="staff-form" class="admin-form" autocomplete="off"><h3>${editingStaff ? 'تعديل بيانات الموظف' : 'إضافة موظف'}</h3><div class="form-grid"><div class="field"><label for="staff-name">الاسم</label><input id="staff-name" name="name" required maxlength="80" value="${esc(x.name || '')}"></div><div class="field"><label for="staff-role">الدور</label><select id="staff-role" name="role">${Object.entries(
+  return `<section class="stage staff-admin" id="staff-admin"><div class="stage-inner"><span class="eyebrow">STAFF / IDENTITY</span><h2>الموظفون</h2><p class="notice">كل موظف يدخل محطة المسح ببطاقته ورمزه السري، ويُسجَّل اسمه مع كل عملية. التحقق المستقل للأدوية عالية الخطورة يتطلب موظفاً ثانياً مخوّلاً.</p><div class="table-wrap"><table><thead><tr><th>الاسم</th><th>الدور</th><th>البطاقة</th><th>يتحقق</th><th>إدارة</th><th>الحالة</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7">لا يوجد موظفون. أضف أول موظف أدناه.</td></tr>'}</tbody></table></div><form id="staff-form" class="admin-form" autocomplete="off"><h3>${editingStaff ? 'تعديل بيانات الموظف' : 'إضافة موظف'}</h3><div class="form-grid"><div class="field"><label for="staff-name">الاسم</label><input id="staff-name" name="name" required maxlength="80" value="${esc(x.name || '')}"></div><div class="field"><label for="staff-role">الدور</label><select id="staff-role" name="role">${Object.entries(
     ROLES,
   )
     .map(([v, l]) => `<option value="${v}" ${x.role === v ? 'selected' : ''}>${l}</option>`)
     .join(
       '',
-    )}</select></div><div class="field"><label for="staff-badge">رمز البطاقة (اختياري؛ يُنشأ تلقائياً)</label><input id="staff-badge" name="badge" dir="ltr" maxlength="40" value="${esc(x.badge || '')}"></div><div class="field"><label for="staff-pin">${editingStaff ? 'رمز سري جديد (اتركه فارغاً للإبقاء)' : 'الرمز السري (4–8 أرقام)'}</label><input id="staff-pin" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" dir="ltr" ${editingStaff ? '' : 'required'}></div></div><div class="checks"><label><input name="canVerify" type="checkbox" ${x.canVerify ? 'checked' : ''}> مخوّل بالتحقق المستقل</label><label><input name="active" type="checkbox" ${x.active ? 'checked' : ''}> نشط</label></div><div class="form-error" id="staff-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon('check')} حفظ الموظف</button>${editingStaff ? '<button type="button" class="secondary" id="clear-staff">إلغاء التعديل</button>' : ''}</div></form></div></section>`;
+    )}</select></div><div class="field"><label for="staff-badge">رمز البطاقة (اختياري؛ يُنشأ تلقائياً)</label><input id="staff-badge" name="badge" dir="ltr" maxlength="40" value="${esc(x.badge || '')}"></div><div class="field"><label for="staff-pin">${editingStaff ? 'رمز سري جديد (اتركه فارغاً للإبقاء)' : 'الرمز السري (4–8 أرقام)'}</label><input id="staff-pin" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" dir="ltr" ${editingStaff ? '' : 'required'}></div></div><div class="checks"><label><input name="canVerify" type="checkbox" ${x.canVerify ? 'checked' : ''}> مخوّل بالتحقق المستقل</label><label><input name="canAdmin" type="checkbox" ${x.canAdmin ? 'checked' : ''}> صلاحية الإدارة</label><label><input name="active" type="checkbox" ${x.active ? 'checked' : ''}> نشط</label></div><div class="form-error" id="staff-error" role="alert"></div><div class="admin-actions"><button class="primary" style="flex:none">${icon('check')} حفظ الموظف</button>${editingStaff ? '<button type="button" class="secondary" id="clear-staff">إلغاء التعديل</button>' : ''}</div></form></div></section>`;
 }
 function departmentSection(d) {
   const x = editingDepartment || { active: true };
@@ -1015,6 +1094,7 @@ function bindStaffAdmin(d) {
     const f = e.target,
       p = Object.fromEntries(new FormData(f));
     p.canVerify = f.elements.canVerify.checked;
+    p.canAdmin = f.elements.canAdmin.checked;
     p.active = f.elements.active.checked;
     if (editingStaff) p.id = editingStaff.id;
     try {
@@ -1186,6 +1266,16 @@ async function init() {
   if (staticDemo) {
     info = { authorized: true, mode: 'demo', location: 'MAIN' };
     setMode();
+    if (adminMode) {
+      try {
+        info.admin = (await api('status')).admin;
+      } catch {
+        adminSignIn();
+        awake();
+        return;
+      }
+      adminBar();
+    }
     adminMode
       ? assetsMode
         ? assetPage()
@@ -1203,6 +1293,7 @@ async function init() {
     setMode();
     if (!info.authorized) authForm(adminMode ? 'admin' : 'device');
     else if (adminMode) {
+      adminBar();
       if (assetsMode) assetPage();
       else if (analyticsMode) analyticsPage();
       else if (operationsMode) operationsPage();

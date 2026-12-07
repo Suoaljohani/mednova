@@ -11,7 +11,11 @@ import {
 import {
   activeDepartments,
   authenticate,
+  endAdmin,
   endOperator,
+  requireAdmin,
+  sharedKeyAdmin,
+  startAdmin,
   publicStaff,
   requireOperator,
   saveDepartment,
@@ -240,12 +244,41 @@ function receiveStock(s, p, actor) {
 /**
  * Apply one request to the state `s` (mutated in place) and return its result.
  * `pins` provides hashPin/verifyPin for staff PINs.
+ *
+ * Actors: `kiosk` (an enrolled scan station), `signin` (someone signing in as administrator)
+ * and `admin`, which carries an administrator session (`session`, `client`) that is checked
+ * here on every request. Every record an administrator's request writes names them.
  */
 export function processRequest(s, action, p, actor, pins = null) {
-  const admin = actor.role === 'admin';
   s.staff ||= [];
   s.departments ||= [];
   s.par ||= [];
+  const record = (event, extra) => log(s, event, extra);
+  if (action === 'admin-signin' || action === 'admin-key-signin') {
+    if (actor.role !== 'signin') fail('AUTH', 'غير مصرح.');
+    return action === 'admin-signin'
+      ? startAdmin(s, p, actor, pins, record)
+      : sharedKeyAdmin(s, p, actor, record);
+  }
+  if (actor.role !== 'admin') return run(s, action, p, actor, pins);
+  const who = requireAdmin(s, actor);
+  if (action === 'admin-whoami') return { admin: who };
+  if (action === 'admin-signout') return endAdmin(s, actor, record);
+  const start = s.audit.length;
+  try {
+    return run(s, action, p, { ...actor, id: who.id }, pins);
+  } finally {
+    for (const a of s.audit.slice(start)) {
+      a.adminId = who.staffId;
+      a.adminName = who.name;
+      if (who.shared) a.sharedKey = true;
+      if (who.emergency) a.emergency = true;
+    }
+  }
+}
+
+function run(s, action, p, actor, pins) {
+  const admin = actor.role === 'admin';
   const record = (event, extra) => log(s, event, extra);
   if (action === 'status')
     return { mode: actor.demo ? 'demo' : 'live', authorized: true, location: actor.location };

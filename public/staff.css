@@ -166,3 +166,39 @@
     display: none;
   }
 }
+
+/* Administrator identity on every admin page */
+.admin-bar {
+  max-width: 1320px;
+  width: calc(100% - 48px);
+  margin: 0 auto 14px;
+}
+.admin-bar.shared {
+  background: #fff0f2;
+  border-color: #e9b3bd;
+  color: #85172c;
+}
+.admin-bar .shared-tag {
+  color: #a51f38;
+  font-weight: 700;
+}
+.shared-key {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.shared-key summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #536a7d;
+}
+.shared-key form {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+@media (max-width: 520px) {
+  .admin-bar {
+    width: calc(100% - 20px);
+  }
+}

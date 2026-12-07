@@ -117,6 +117,12 @@ export function makeStore({
           for (const x of seedStaff(pins)) await writeStaff(c, x);
           for (const d of seedDepartments()) await writeDepartment(c, d);
         }
+        // Demo scopes created before administrator sign-in: the demo pharmacist administers.
+        if (demo)
+          await c.query(
+            "UPDATE mednova_staff_v1 SET payload = jsonb_set(payload, '{canAdmin}', 'true') WHERE scope=$1 AND id='DEMO-PHARM' AND NOT (payload ? 'canAdmin') AND NOT EXISTS (SELECT 1 FROM mednova_staff_v1 WHERE scope=$1 AND payload->>'canAdmin' = 'true')",
+            [scope],
+          );
         // Likewise demo scopes created before reorder levels existed.
         const par = await c.query('SELECT 1 FROM mednova_par_v1 WHERE scope=$1 LIMIT 1', [scope]);
         if (demo && !par.rowCount) {

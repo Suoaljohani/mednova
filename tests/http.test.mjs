@@ -8,7 +8,7 @@ import { loadConfig } from '../src/config.mjs';
 import { createHandler } from '../src/handler.mjs';
 import { makeTokens } from '../src/auth.mjs';
 import { newState } from '../public/engine.mjs';
-import { pins, NURSE } from './helpers.mjs';
+import { pins, NURSE, PHARMACIST } from './helpers.mjs';
 
 const root = fileURLToPath(new URL('../public/', import.meta.url));
 const LIVE_ENV = {
@@ -168,6 +168,27 @@ test('demo mode: sign in, scan and dispense through the API with a demo identity
   assert.equal((await wrongPin.json()).code, 'PIN');
 });
 
+test('demo mode: the admin console needs the demo administrator badge', async t => {
+  const { post } = await start(t);
+  const first = await post('list', {});
+  assert.equal(first.status, 403);
+  const visitor = { cookie: first.headers.get('set-cookie').split(';')[0] };
+  assert.equal((await post('admin-login', { secret: 'x', name: 'x' }, visitor)).status, 403);
+  const login = await post('admin-login', PHARMACIST, visitor);
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie');
+  assert.match(
+    cookie,
+    /^mn_admin=[0-9a-f-]{36}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=28800$/,
+  );
+  const admin = { cookie: visitor.cookie + '; ' + cookie.split(';')[0] };
+  assert.equal((await post('list', {}, admin)).status, 200);
+  // The session belongs to this visitor's demo identity only.
+  assert.equal((await post('list', {}, { cookie: cookie.split(';')[0] })).status, 403);
+  // A device cannot call the engine's sign-in actions directly.
+  assert.equal((await post('admin-key-signin', { name: 'x' }, visitor)).status, 403);
+});
+
 test('PIN entry is rate limited per client address', async t => {
   const { post } = await start(t);
   let last;
@@ -178,7 +199,7 @@ test('PIN entry is rate limited per client address', async t => {
 });
 
 test('live mode: every action needs a valid signed session for the right role', async t => {
-  const { post } = await start(t, LIVE_ENV);
+  const { post, store } = await start(t, LIVE_ENV);
   const origin = { origin: LIVE_ENV.MEDNOVA_ORIGIN };
   assert.equal((await post('scan', { raw: 'DEMO-NS-A' })).status, 403, 'missing origin');
   const anon = await post('scan', { raw: 'DEMO-NS-A' }, origin);
@@ -200,7 +221,11 @@ test('live mode: every action needs a valid signed session for the right role', 
   assert.equal((await post('staff-save', { name: 'x' }, device)).status, 403, 'device is no admin');
   assert.equal((await post('list', {}, device)).status, 403, 'device cannot use admin actions');
 
-  const login = await post('admin-login', { secret: LIVE_ENV.MEDNOVA_ADMIN_KEY }, origin);
+  // Administrators sign in with their own badge and PIN.
+  assert.equal((await post('admin-login', NURSE, origin)).status, 403, 'not an administrator');
+  const login = await post('admin-login', PHARMACIST, origin);
+  assert.equal(login.status, 200);
+  assert.equal((await login.json()).admin.name, 'صيدلي تجريبي');
   const admin = { ...origin, cookie: login.headers.get('set-cookie').split(';')[0] };
   assert.equal((await post('list', {}, admin)).status, 200);
   assert.equal((await post('scan', { raw: 'DEMO-NS-A' }, admin)).status, 403, 'admin is no device');
@@ -209,15 +234,38 @@ test('live mode: every action needs a valid signed session for the right role', 
   assert.equal(added.status, 200);
   assert.equal((await added.json()).staff.pinHash, undefined);
 
+  assert.equal(store.state.audit.at(-1).adminName, 'صيدلي تجريبي', 'the record names them');
   const status = await (await post('status', { admin: true }, admin)).json();
-  assert.deepEqual(status, {
-    mode: 'live',
-    authorized: true,
-    location: 'MAIN',
-    database: 'postgresql',
-  });
+  assert.equal(status.authorized, true);
+  assert.equal(status.admin.staffId, 'DEMO-PHARM');
   const out = await post('logout', {}, admin);
   assert.match(out.headers.get('set-cookie'), /^mn_admin=; .*Max-Age=0$/);
+  // Signing out ends the session on the server, not just in the browser.
+  assert.equal((await post('list', {}, admin)).status, 403);
+  assert.equal((await (await post('status', { admin: true }, admin)).json()).authorized, false);
+
+  // The shared key: emergencies only once personal administrators exist.
+  const noReason = await post(
+    'admin-login',
+    { secret: LIVE_ENV.MEDNOVA_ADMIN_KEY, name: 'م' + 'دير' },
+    origin,
+  );
+  assert.equal(noReason.status, 409);
+  const emergency = await post(
+    'admin-login',
+    { secret: LIVE_ENV.MEDNOVA_ADMIN_KEY, name: 'مدير النظام', reason: 'تعذر دخول المسؤولين' },
+    origin,
+  );
+  assert.equal(emergency.status, 200);
+  assert.equal((await emergency.json()).admin.emergency, true);
+  const em = { ...origin, cookie: emergency.headers.get('set-cookie').split(';')[0] };
+  await post('department-save', { name: 'الأطفال' }, em);
+  assert.equal(store.state.audit.at(-1).emergency, true);
+  // A session ID alone, without the signature, is not accepted.
+  const raw = Object.values(store.state.sessions).find(x => x.kind === 'admin');
+  assert.ok(raw);
+  const forged = Object.keys(store.state.sessions).find(k => store.state.sessions[k] === raw);
+  assert.equal((await post('list', {}, { ...origin, cookie: 'mn_admin=' + forged })).status, 403);
 });
 
 test('live mode: repeated wrong secrets are rate limited', async t => {
@@ -232,10 +280,18 @@ test('live mode: repeated wrong secrets are rate limited', async t => {
 
 test('asset writes need the separate asset key; images need a session in live mode', async t => {
   const demo = await start(t);
-  const save = await demo.post('asset-save', {});
+  assert.equal((await demo.post('asset-list', {})).status, 403, 'administrators only');
+  const login = await demo.post('admin-login', PHARMACIST);
+  const admin = {
+    cookie: login.headers
+      .getSetCookie()
+      .map(c => c.split(';')[0])
+      .join('; '),
+  };
+  const save = await demo.post('asset-save', {}, admin);
   assert.equal(save.status, 403);
-  assert.equal((await demo.post('asset-list', {})).status, 200);
-  assert.equal((await demo.post('asset-save', { key: 'wrong' })).status, 403);
+  assert.equal((await demo.post('asset-list', {}, admin)).status, 200);
+  assert.equal((await demo.post('asset-save', { key: 'wrong' }, admin)).status, 403);
 
   const live = await start(t, LIVE_ENV);
   const img = await fetch(`${live.base}/api/asset-image/${'0'.repeat(14)}/${'a'.repeat(64)}`);

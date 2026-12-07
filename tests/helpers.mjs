@@ -12,6 +12,28 @@ export const PHARMACIST = { badge: 'MNS-DEMO-PHARM', pin: '1357' };
 export const TECHNICIAN = { badge: 'MNS-DEMO-TECH', pin: '9024' };
 
 const DISPENSING = new Set(['scan', 'cancel', 'check', 'take']);
+const admins = new WeakMap();
+
+/**
+ * An administrator actor with a live session in state `s`: the demo pharmacist signs in, or,
+ * when the state has no administrator yet, the shared-key setup sign-in is used.
+ */
+export function adminSession(s, actor) {
+  if (actor?.role !== 'admin' || actor.session) return actor;
+  const client = 'test-admin';
+  let token = admins.get(s);
+  if (!token || !s.sessions?.[token]) {
+    const signin = { role: 'signin', id: client, location: actor.location, demo: actor.demo };
+    const hasAdmin = s.staff?.some(x => x.active && x.canAdmin);
+    token = (
+      hasAdmin
+        ? processRequest(s, 'admin-signin', PHARMACIST, signin, pins)
+        : processRequest(s, 'admin-key-signin', { name: 'مسؤول الاختبار' }, signin, pins)
+    ).session;
+    admins.set(s, token);
+  }
+  return { ...actor, session: token, client };
+}
 const operators = new WeakMap();
 
 /**
@@ -34,5 +56,5 @@ export function callAs(s, action, p, actor) {
     if (action === 'check' && Number(p.step) === 2 && !p.verifier) p.verifier = PHARMACIST;
     if (action === 'take' && !p.department) p.department = 'ER';
   }
-  return processRequest(s, action, p, actor, pins);
+  return processRequest(s, action, p, adminSession(s, actor), pins);
 }

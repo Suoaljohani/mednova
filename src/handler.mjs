@@ -34,6 +34,12 @@ const ADMIN_ACTIONS = new Set([
 ]);
 const ASSET_IMAGE_PATH = /^\/api\/asset-image\/\d{14}\/[a-f0-9]{64}$/;
 
+/** Add a cookie without dropping one already set on this response. */
+function addCookie(res, cookie) {
+  const prev = res.getHeader('Set-Cookie');
+  res.setHeader('Set-Cookie', prev ? [].concat(prev, cookie) : cookie);
+}
+
 export function createHandler({
   config,
   store,
@@ -124,53 +130,105 @@ export function createHandler({
     // Demo visitors each get their own anonymous identity; live mode uses signed sessions.
     const demoId = /^[0-9a-f-]{36}$/i.test(c.mn_demo || '') ? c.mn_demo : randomUUID();
     if (!live && c.mn_demo !== demoId)
-      res.setHeader(
-        'Set-Cookie',
+      addCookie(
+        res,
         'mn_demo=' +
           demoId +
           '; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400' +
           (config.vercel ? '; Secure' : ''),
       );
-    const admin = live
-      ? tokens.verify(c.mn_admin || '', 'admin')
-      : { id: 'demo-admin-' + demoId, role: 'admin', location, demo: true };
+    // Administrators: the cookie names a session that the engine checks on every request
+    // (who, still active, still an administrator, not idle or expired). In live mode the
+    // cookie is also signed; in demo mode it is bound to the visitor's demo identity.
+    const client = live ? 'web' : 'demo-' + demoId;
+    const adminToken = live
+      ? tokens.verify(c.mn_admin || '', 'admin')?.id
+      : /^[0-9a-f-]{36}$/i.test(c.mn_admin || '')
+        ? c.mn_admin
+        : null;
+    const admin = adminToken
+      ? { role: 'admin', id: 'admin', session: adminToken, client, location, demo: !live }
+      : null;
+    const signin = { role: 'signin', id: client, location, demo: !live };
+    const adminCookie = (value, age) =>
+      live
+        ? sessionCookie('mn_admin', value && tokens.issue('admin', value, age), age)
+        : `mn_admin=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}` +
+          (config.vercel ? '; Secure' : '');
+    const whoami = async () => {
+      if (!admin) return null;
+      try {
+        return (await store.transact(s => processRequest(s, 'admin-whoami', {}, admin, pins)))
+          .admin;
+      } catch (e) {
+        if (e.code === 'AUTH') return null;
+        throw e;
+      }
+    };
     const device = live
       ? tokens.verify(c.mn_device || '', 'kiosk')
       : { id: 'demo-device-' + demoId, role: 'kiosk', location, demo: true };
 
-    if (action === 'status')
+    if (action === 'status') {
+      const who = p.admin ? await whoami() : null;
       return sendJson(res, 200, {
         mode,
-        authorized: !!(p.admin ? admin : device),
+        authorized: !!(p.admin ? who : device),
         location,
         database: 'postgresql',
+        ...(who ? { admin: who } : {}),
       });
-    if (action === 'admin-login' || action === 'enroll') {
+    }
+    if (action === 'admin-login') {
+      let r;
+      if (p.badge !== undefined) {
+        // Personal sign-in: badge and PIN of a staff member allowed to administer.
+        permitPin(req, 'pin');
+        r = await store.transact(s => processRequest(s, 'admin-signin', p, signin, pins));
+      } else {
+        // The shared key: setup of the first administrator, then emergencies only.
+        if (!live) throw new SafetyError('AUTH', 'النسخة التجريبية تستخدم بطاقة المسؤول.');
+        permit(req, action);
+        if (!equal(p.secret || '', config.adminKey)) throw new SafetyError('AUTH', 'رمز غير صحيح.');
+        r = await store.transact(s =>
+          processRequest(s, 'admin-key-signin', { name: p.name, reason: p.reason }, signin, pins),
+        );
+      }
+      addCookie(res, adminCookie(r.session, ADMIN_SESSION_SECONDS));
+      return sendJson(res, 200, { ok: true, admin: r.admin });
+    }
+    if (action === 'enroll') {
       if (!live) return sendJson(res, 200, { ok: true });
       permit(req, action);
-      const isAdmin = action === 'admin-login';
-      if (!equal(p.secret || '', isAdmin ? config.adminKey : config.deviceKey))
-        throw new SafetyError('AUTH', 'رمز غير صحيح.');
-      const age = isAdmin ? ADMIN_SESSION_SECONDS : DEVICE_SESSION_SECONDS;
+      if (!equal(p.secret || '', config.deviceKey)) throw new SafetyError('AUTH', 'رمز غير صحيح.');
       res.setHeader(
         'Set-Cookie',
         sessionCookie(
-          isAdmin ? 'mn_admin' : 'mn_device',
-          tokens.issue(isAdmin ? 'admin' : 'kiosk', randomUUID(), age),
-          age,
+          'mn_device',
+          tokens.issue('kiosk', randomUUID(), DEVICE_SESSION_SECONDS),
+          DEVICE_SESSION_SECONDS,
         ),
       );
       return sendJson(res, 200, { ok: true });
     }
     if (action === 'logout') {
-      res.setHeader('Set-Cookie', sessionCookie('mn_admin', '', 0));
+      if (admin)
+        await store
+          .transact(s => processRequest(s, 'admin-signout', {}, admin, pins))
+          .catch(() => {});
+      addCookie(res, adminCookie('', 0));
       return sendJson(res, 200, { ok: true });
     }
 
     const isAsset = action.startsWith('asset-');
     const actor = isAsset || ADMIN_ACTIONS.has(action) ? admin : device;
     if (!actor) throw new SafetyError('AUTH', 'غير مصرح لهذا الجهاز أو الحساب.');
-    if (isAsset) return assetAction(req, res, action, p, admin);
+    if (isAsset) {
+      // The image library has its own store: check the administrator here and name them.
+      const who = await whoami();
+      if (!who) throw new SafetyError('AUTH', 'انتهت جلسة الإدارة. سجّل الدخول ببطاقتك ورمزك.');
+      return assetAction(req, res, action, p, { ...admin, id: who.name });
+    }
 
     if (action === 'staff-login' || (action === 'check' && p.verifier)) permitPin(req, 'pin');
     // A report reads the audit events of its period, not only the latest ones.

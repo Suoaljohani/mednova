@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { newState, processRequest } from '../public/engine.mjs';
-import { pins } from './helpers.mjs';
+import { adminSession, pins } from './helpers.mjs';
 const admin = { id: 'admin', role: 'admin', location: 'MAIN', demo: true },
   kiosk = { ...admin, role: 'kiosk' };
 function checkdigit(s) {
@@ -24,7 +24,7 @@ const details = {
   approved: true,
   reviewed: true,
 };
-const call = (s, a, p, x = admin) => processRequest(s, a, p, x),
+const call = (s, a, p, x = admin) => processRequest(s, a, p, adminSession(s, x)),
   receive = (s, r = raw(), d = details, q = 1, id = randomUUID()) =>
     call(s, 'receive', { raw: r, details: d, quantity: q, requestId: id });
 test('unknown GS1 extracts expiry lot and GTIN, then creates approved record', () => {

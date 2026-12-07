@@ -5,6 +5,12 @@ import { makeStore } from '../postgres-store.mjs';
 import { processRequest } from '../public/engine.mjs';
 import { NURSE, PHARMACIST } from './helpers.mjs';
 const url = process.env.TEST_DATABASE_URL;
+/** Sign the demo pharmacist in as administrator; the session lives in the database. */
+async function signIn(db) {
+  const signin = { role: 'signin', id: 'web', location: 'MAIN', demo: true };
+  const r = await db.transact(s => processRequest(s, 'admin-signin', PHARMACIST, signin, db.pins));
+  return { role: 'admin', session: r.session, client: 'web', location: 'MAIN', demo: true };
+}
 test(
   'PostgreSQL schema, durable receipt, independent clients and concurrent final unit',
   { skip: !url },
@@ -67,10 +73,10 @@ test(
     const scope = 'test-' + randomUUID(),
       db = makeStore({ connectionString: url, scope, demo: true });
     const kiosk = { role: 'kiosk', id: 'station', location: 'MAIN', demo: true },
-      admin = { role: 'admin', id: 'admin', location: 'MAIN', demo: true },
       call = (action, p, who = kiosk) =>
         db.transact(s => processRequest(s, action, p, who, db.pins));
     try {
+      const admin = await signIn(db);
       assert.equal((await db.health()).schemaVersion, 3);
       const list = await call('list', {}, admin);
       assert.deepEqual(
@@ -115,11 +121,12 @@ test(
   async () => {
     const scope = 'test-' + randomUUID(),
       db = makeStore({ connectionString: url, scope, demo: true });
-    const admin = { role: 'admin', id: 'admin', location: 'MAIN', demo: true },
-      kiosk = { role: 'kiosk', id: 'k', location: 'MAIN', demo: true };
+    const kiosk = { role: 'kiosk', id: 'k', location: 'MAIN', demo: true };
+    let admin;
     const run = (action, p, options) =>
       db.transact(s => processRequest(s, action, p, admin, db.pins), options);
     try {
+      admin = await signIn(db);
       // Demo reorder levels are seeded.
       assert.deepEqual(
         (await run('list', {})).lowStock.map(x => x.productId),

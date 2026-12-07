@@ -30,3 +30,10 @@
 - Chromium against the real server and database, and the standalone preview (1440 px; operations page also at 390 px): admin low-stock line; stocktake with scan-to-row, reason required, saved adjustment; reorder level change; recall with reference; kiosk refuses the recalled batch and speaks the reason; dispense below the level shows and speaks the low-stock note; report totals update; CSV downloads with BOM and Arabic headers. No page errors (one expected 409 for the refused scan); no horizontal page overflow at 390 px.
 - NOT RUN: physical scanner during a count, printing on paper, very large periods near the 20,000-event limit.
 
+## V2.6 personal admin sign-in (2026-12-07)
+- `npm test`: 62 passed. New engine tests: sign-in by badge (non-administrator and wrong PIN refused, kiosk cannot call it), session bound to its client, idle and absolute expiry, sign-out, records stamped with the administrator; losing admin rights ends the session; last administrator protected; shared key sets up the first administrator, then requires a reason, is limited to an hour and stamps records as emergency.
+- HTTP tests: live mode badge sign-in, a session ID without its signature is refused, sign-out ends the session on the server, emergency key sign-in; demo mode admin needs the demo badge, the shared key is refused, a session works only with its visitor identity, devices cannot call the engine sign-in actions. Found and fixed: setting the admin cookie dropped the demo identity cookie on the same response.
+- `npm run test:db`: 3 passed with real sign-in sessions stored in PostgreSQL. The development database's demo pharmacist was upgraded to administrator on start; its data kept.
+- Chromium, real server and standalone preview: sign-in form, non-administrator and wrong-PIN messages, demo administrator button, name bar on the inventory and operations pages, department change recorded as `admin:DEMO-PHARM` / "صيدلي تجريبي", sign-out back to the form, scan station unaffected, no horizontal overflow at 390 px.
+- NOT RUN: live mode in a browser behind HTTPS, institutional identity (SSO/MFA).
+

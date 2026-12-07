@@ -12,6 +12,11 @@ export const ROLES = {
 export const OPERATOR_IDLE_MS = 10 * 60000;
 export const MAX_PIN_FAILURES = 5;
 export const LOCK_MS = 15 * 60000;
+// Administrator sessions: idle timeout, absolute limit, and a shorter limit for the shared key.
+export const ADMIN_IDLE_MS = 30 * 60000;
+export const ADMIN_MAX_MS = 8 * 3600000;
+export const SHARED_KEY_MAX_MS = 3600000;
+const isAdmin = x => !!(x && x.active && x.canAdmin);
 const BADGE = /^[A-Z0-9][A-Z0-9-]{3,39}$/;
 
 /** An error whose state changes (e.g. a failed-PIN count) must still be saved. */
@@ -40,6 +45,7 @@ export const publicStaff = x => ({
   roleLabel: ROLES[x.role],
   badge: x.badge,
   canVerify: x.canVerify,
+  canAdmin: !!x.canAdmin,
   active: x.active,
   locked: x.lockedUntil > Date.now(),
 });
@@ -49,14 +55,15 @@ export const activeDepartments = s =>
 export function seedStaff(pins) {
   if (!pins?.hashPin) throw new Error('PIN hashing is required to seed demo staff.');
   return [
-    ['DEMO-NURSE', 'ممرضة تجريبية', 'nurse', true, '2468'],
-    ['DEMO-PHARM', 'صيدلي تجريبي', 'pharmacist', true, '1357'],
-    ['DEMO-TECH', 'فني صيدلية تجريبي', 'technician', false, '9024'],
-  ].map(([id, name, role, canVerify, pin]) => ({
+    ['DEMO-NURSE', 'ممرضة تجريبية', 'nurse', true, false, '2468'],
+    ['DEMO-PHARM', 'صيدلي تجريبي', 'pharmacist', true, true, '1357'],
+    ['DEMO-TECH', 'فني صيدلية تجريبي', 'technician', false, false, '9024'],
+  ].map(([id, name, role, canVerify, canAdmin, pin]) => ({
     id,
     name,
     role,
     canVerify,
+    canAdmin,
     badge: 'MNS-' + id,
     pinHash: pins.hashPin(pin),
     active: true,
@@ -168,17 +175,25 @@ export function saveStaff(s, p, actor, pins, log) {
     role: p.role,
     badge,
     canVerify: p.canVerify === true,
+    canAdmin: p.canAdmin === true,
     active: p.active !== false,
     pinHash: pin ? pins.hashPin(pin) : old.pinHash,
     // A new PIN also clears any lockout.
     failed: pin ? 0 : old.failed,
     lockedUntil: pin ? 0 : old.lockedUntil,
   };
+  // Never leave the system without a personal administrator once it has one.
+  if (isAdmin(old) && !isAdmin(x) && !s.staff.some(m => m.id !== old.id && isAdmin(m)))
+    fail('INVALID', 'لا يمكن إيقاف آخر مسؤول نشط أو سحب صلاحيته. عيّن مسؤولاً آخر أولاً.');
   if (old) s.staff[s.staff.indexOf(old)] = x;
   else s.staff.push(x);
-  if (!x.active)
-    for (const [k, v] of Object.entries(s.sessions))
-      if (v.kind === 'operator' && v.staffId === x.id) delete s.sessions[k];
+  // Losing access ends the person's sessions at once.
+  for (const [k, v] of Object.entries(s.sessions))
+    if (
+      v.staffId === x.id &&
+      ((v.kind === 'operator' && !x.active) || (v.kind === 'admin' && !isAdmin(x)))
+    )
+      delete s.sessions[k];
   log(old ? 'STAFF_UPDATE' : 'STAFF_ADD', {
     actor: actor.id,
     staffId: x.id,
@@ -206,4 +221,102 @@ export function saveDepartment(s, p, actor, log) {
     after: d,
   });
   return { department: d };
+}
+
+function openAdmin(s, actor, who, maxMs, log, event, extra = {}) {
+  const now = Date.now();
+  for (const [k, x] of Object.entries(s.sessions))
+    if (x.kind === 'admin' && (x.until < now || x.expires < now)) delete s.sessions[k];
+  const token = newId();
+  s.sessions[token] = {
+    kind: 'admin',
+    client: actor.id,
+    location: actor.location,
+    staffId: who.staffId || null,
+    name: who.name,
+    shared: !who.staffId,
+    emergency: !!who.emergency,
+    started: new Date(now).toISOString(),
+    until: now + ADMIN_IDLE_MS,
+    expires: now + maxMs,
+    completed: null,
+  };
+  log(event, { actor: actor.id, staffId: who.staffId || null, staffName: who.name, ...extra });
+  return { session: token, admin: adminView(s.sessions[token]) };
+}
+const adminView = x => ({
+  name: x.name,
+  staffId: x.staffId,
+  shared: x.shared,
+  emergency: x.emergency,
+  expires: x.expires,
+});
+
+/** Administrator sign-in with the person's own badge and PIN. */
+export function startAdmin(s, p, actor, pins, log) {
+  const staff = authenticate(s, p.badge, p.pin, pins, log);
+  if (!staff.canAdmin) fail('AUTH', 'هذا الموظف غير مخوّل بالإدارة.');
+  return openAdmin(
+    s,
+    actor,
+    { staffId: staff.id, name: staff.name },
+    ADMIN_MAX_MS,
+    log,
+    'ADMIN_LOGIN',
+  );
+}
+
+/**
+ * Sign-in with the shared administrator key (the server checks the key first). Before any
+ * personal administrator exists it sets one up; afterwards it is emergency access only, with
+ * a stated reason, a one-hour limit and a mark on every record it writes.
+ */
+export function sharedKeyAdmin(s, p, actor, log) {
+  const name = clean(p.name);
+  if (name.length < 2 || name.length > 80) fail('INVALID', 'اكتب اسمك الكامل.');
+  const bootstrap = !s.staff.some(isAdmin);
+  const reason = clean(p.reason);
+  if (reason.length > 200) fail('INVALID', 'السبب طويل جداً.');
+  if (!bootstrap && reason.length < 5)
+    fail(
+      'INVALID',
+      'يوجد مسؤولون ببطاقات شخصية؛ الرمز المشترك للطوارئ فقط. ادخل ببطاقتك أو اكتب سبب الدخول الطارئ.',
+    );
+  return openAdmin(
+    s,
+    actor,
+    { name, emergency: !bootstrap },
+    bootstrap ? ADMIN_MAX_MS : SHARED_KEY_MAX_MS,
+    log,
+    bootstrap ? 'ADMIN_BOOTSTRAP' : 'ADMIN_EMERGENCY',
+    { reason: reason || null },
+  );
+}
+
+/** The administrator behind this request; each use extends the idle timeout. */
+export function requireAdmin(s, actor) {
+  const x = s.sessions[clean(actor.session)];
+  const now = Date.now();
+  const live =
+    x?.kind === 'admin' &&
+    x.client === actor.client &&
+    x.location === actor.location &&
+    x.until > now &&
+    x.expires > now;
+  const staff = live && x.staffId ? s.staff.find(m => m.id === x.staffId) : null;
+  if (!live || (x.staffId && !isAdmin(staff)))
+    fail('AUTH', 'انتهت جلسة الإدارة. سجّل الدخول ببطاقتك ورمزك.');
+  x.until = Math.min(now + ADMIN_IDLE_MS, x.expires);
+  if (staff) x.name = staff.name;
+  return { id: 'admin:' + (x.staffId || 'shared'), ...adminView(x) };
+}
+
+export function endAdmin(s, actor, log) {
+  const k = clean(actor.session),
+    x = s.sessions[k];
+  if (x?.kind === 'admin' && x.client === actor.client) {
+    delete s.sessions[k];
+    log('ADMIN_LOGOUT', { actor: actor.client, staffId: x.staffId, staffName: x.name });
+  }
+  return { ok: true };
 }
