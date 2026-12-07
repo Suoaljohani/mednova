@@ -314,12 +314,20 @@ export function enrollStation(s, p, actor, log) {
   s.sessions[id] = {
     kind: 'station',
     name,
+    // Open (the default): always ready to scan, for a device in a secured place; its records
+    // name the station. With sign-in: each person signs in with badge and PIN first.
+    signIn: p.signIn === true,
     location: actor.location,
     enrolledAt: new Date(now).toISOString(),
     until: now + STATION_DAYS * 86400000,
   };
-  log('STATION_ENROLL', { actor: actor.id, stationId: id, stationName: name });
-  return { station: { id, name }, days: STATION_DAYS };
+  log('STATION_ENROLL', {
+    actor: actor.id,
+    stationId: id,
+    stationName: name,
+    signIn: s.sessions[id].signIn,
+  });
+  return { station: { id, name, signIn: s.sessions[id].signIn }, days: STATION_DAYS };
 }
 
 export function revokeStation(s, p, actor, log) {
@@ -339,6 +347,7 @@ export const listStations = s =>
     .map(([id, x]) => ({
       id,
       name: x.name,
+      signIn: !!x.signIn,
       location: x.location,
       enrolledAt: x.enrolledAt,
       until: x.until,
@@ -350,5 +359,5 @@ export function requireStation(s, actor) {
   const x = s.sessions[clean(actor.station)];
   if (x?.kind !== 'station' || x.location !== actor.location || !(x.until > Date.now()))
     fail('AUTH', 'هذا الجهاز غير مسجل كمحطة صرف، أو ألغت الإدارة تسجيله.');
-  return { name: x.name };
+  return { name: x.name, signIn: !!x.signIn };
 }

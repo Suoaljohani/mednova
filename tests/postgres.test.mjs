@@ -212,6 +212,15 @@ test(
       const kiosk = { role: 'kiosk', id: station.id, station: station.id, location: 'MAIN' };
       const status = await other.transact(s => processRequest(s, 'status', {}, kiosk, db.pins));
       assert.equal(status.station.name, 'الطوارئ ١', 'another instance sees the station');
+      assert.equal(status.station.signIn, false, 'open by default');
+      const { station: hall } = await db.transact(s =>
+        processRequest(s, 'station-enroll', { name: 'الممر', signIn: true }, admin, db.pins),
+      );
+      const hallKiosk = { role: 'kiosk', id: hall.id, station: hall.id, location: 'MAIN' };
+      const hallStatus = await other.transact(s =>
+        processRequest(s, 'status', {}, hallKiosk, db.pins),
+      );
+      assert.equal(hallStatus.station.signIn, true, 'the sign-in setting persists');
       await other.transact(s =>
         processRequest(s, 'station-revoke', { id: station.id }, admin, db.pins),
       );

@@ -256,6 +256,19 @@ export function processRequest(s, action, p, actor, pins = null) {
   if (actor.role === 'kiosk' && actor.station !== undefined) {
     const station = requireStation(s, actor);
     if (action === 'status') return { authorized: true, location: actor.location, station };
+    // Every record a station writes names it.
+    const start = s.audit.length;
+    try {
+      return run(
+        s,
+        action,
+        p,
+        { ...actor, stationName: station.name, open: !station.signIn },
+        pins,
+      );
+    } finally {
+      for (const a of s.audit.slice(start)) a.stationName = station.name;
+    }
   }
   if (actor.role !== 'admin') return run(s, action, p, actor, pins);
   const who = requireAdmin(s, actor);
@@ -380,10 +393,13 @@ function run(s, action, p, actor, pins) {
     });
     return { batch: x };
   }
-  // Every dispensing step needs a signed-in operator at this station.
-  const operator = ['scan', 'cancel', 'check', 'take'].includes(action)
-    ? requireOperator(s, p, actor)
-    : null;
+  // Dispensing steps need a signed-in operator, except at an open station, where the
+  // station itself is accountable (and named in every record).
+  const operator = !['scan', 'cancel', 'check', 'take'].includes(action)
+    ? null
+    : actor.open
+      ? { id: null, name: null }
+      : requireOperator(s, p, actor);
   if (action === 'scan') {
     let v;
     try {
@@ -485,6 +501,7 @@ function run(s, action, p, actor, pins) {
       remaining: b.quantity,
       department: department.name,
       operator: operator.name,
+      station: actor.stationName || null,
       verifier: verifier?.name || null,
       // Present when this product is now at or below its reorder level here.
       low: stockNote(s, b.productId, b.location),

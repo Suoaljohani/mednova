@@ -255,9 +255,11 @@ export function buildReport(s, p, date = today()) {
   const of = name => events.filter(a => a.event === name);
   const nameOf = a => a.name || s.stock.find(b => b.id === a.batchId)?.nameAr || a.lot || '—';
   const dispenses = of('DISPENSE');
+  // Who dispensed: the signed-in person, or the open station that recorded it.
+  const who = a => a.staffName || (a.stationName ? 'محطة ' + a.stationName : '—');
   const staff = new Map();
   for (const a of dispenses) {
-    const op = a.staffName || '—';
+    const op = who(a);
     staff.set(op, staff.get(op) || { name: op, dispensed: 0, verified: 0 });
     staff.get(op).dispensed++;
     if (a.verifierName) {
@@ -292,7 +294,7 @@ export function buildReport(s, p, date = today()) {
       name: nameOf(a),
       lot: a.lot,
       department: a.departmentName || '',
-      operator: a.staffName || '',
+      operator: who(a),
       verifier: a.verifierName || '',
       receipt: a.receipt,
     })),
@@ -322,7 +324,7 @@ export function buildReport(s, p, date = today()) {
       at: a.at,
       name: nameOf(a),
       lot: a.lot,
-      staff: a.staffName || '',
+      staff: who(a),
     })),
     fefoBlocks: of('FEFO_BLOCK').length,
     lowStock: lowStock(s, date),

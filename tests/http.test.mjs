@@ -273,26 +273,23 @@ test('stations: only a device an administrator registered can dispense; revoking
   const status = await (await post('status', {}, er)).json();
   assert.deepEqual([status.authorized, status.station.name], [true, 'الطوارئ ١']);
 
-  // A full dispense from the registered station.
-  const shift = await (await post('staff-login', NURSE, er)).json();
-  assert.equal(shift.staff.name, 'ممرضة تجريبية');
-  const scan = await (await post('scan', { raw: 'MN-NS-A', operator: shift.operator }, er)).json();
+  // A station is open by default: it scans and dispenses with no one signing in, and every
+  // record names the station.
+  const scan = await (await post('scan', { raw: 'MN-NS-A' }, er)).json();
   assert.equal(scan.batch.quantity, 8);
   // Another station cannot finish it.
   const icu = await enrollStation(post, admin, 'العناية ١');
-  const stranger = await post(
-    'take',
-    { session: scan.session, operator: shift.operator, department: 'ER' },
-    icu,
-  );
-  assert.equal((await stranger.json()).code, 'OPERATOR');
-  const take = await (
-    await post('take', { session: scan.session, operator: shift.operator, department: 'ER' }, er)
-  ).json();
+  const stranger = await post('take', { session: scan.session, department: 'ER' }, icu);
+  assert.equal((await stranger.json()).code, 'SESSION');
+  const take = await (await post('take', { session: scan.session, department: 'ER' }, er)).json();
   assert.equal(take.remaining, 7);
+  assert.equal(take.station, 'الطوارئ ١');
+  assert.equal(take.operator, null);
   const dispense = store.state.audit.find(a => a.event === 'DISPENSE');
   assert.equal(dispense.actor, station.id);
-  assert.equal(dispense.staffId, 'DEMO-NURSE');
+  assert.equal(dispense.stationName, 'الطوارئ ١');
+  assert.equal(dispense.staffId ?? null, null);
+  // Staff can still sign in on an open station; their PIN is checked.
   const wrongPin = await post('staff-login', { ...NURSE, pin: '0000' }, er);
   assert.equal((await wrongPin.json()).code, 'PIN');
 
@@ -322,6 +319,30 @@ test('stations: only a device an administrator registered can dispense; revoking
     (await (await post('status', {}, { cookie: 'mn_device=' + station.id })).json()).authorized,
     false,
   );
+});
+
+test('a station registered to require sign-in dispenses only for a signed-in member of staff', async t => {
+  const { post, store } = await start(t);
+  const admin = await signInAdmin(post);
+  const enroll = await post('station-enroll', { name: 'الممر', signIn: true }, admin);
+  assert.equal((await enroll.json()).station.signIn, true);
+  const hall = { cookie: cookieOf(enroll) };
+  assert.equal((await (await post('status', {}, hall)).json()).station.signIn, true);
+  const list = await (await post('list', {}, admin)).json();
+  assert.equal(list.stations.find(x => x.name === 'الممر').signIn, true);
+
+  const anonymous = await post('scan', { raw: 'MN-NS-A' }, hall);
+  assert.equal((await anonymous.json()).code, 'OPERATOR');
+  const shift = await (await post('staff-login', NURSE, hall)).json();
+  const scan = await (
+    await post('scan', { raw: 'MN-NS-A', operator: shift.operator }, hall)
+  ).json();
+  const take = await (
+    await post('take', { session: scan.session, operator: shift.operator, department: 'ER' }, hall)
+  ).json();
+  assert.equal(take.operator, 'ممرضة تجريبية');
+  const dispense = store.state.audit.find(a => a.event === 'DISPENSE');
+  assert.deepEqual([dispense.staffId, dispense.stationName], ['DEMO-NURSE', 'الممر']);
 });
 
 test('administrators: personal sign-in, roles kept apart, emergencies marked', async t => {

@@ -145,8 +145,8 @@ export async function mountOperations({ app, api, esc, icon, toast, onAuth, plac
       ['القسم', 'عبوات'],
       r.byDepartment.map(x => tr([esc(x.name), esc(x.count)])),
       'لا يوجد إخراج في الفترة.',
-    )}</div><div><h3>حسب الموظف</h3>${table(
-      ['الموظف', 'صرف', 'تحقق مستقل'],
+    )}</div><div><h3>حسب الموظف أو المحطة</h3>${table(
+      ['الموظف / المحطة', 'صرف', 'تحقق مستقل'],
       r.byStaff.map(x => tr([esc(x.name), esc(x.dispensed), esc(x.verified)])),
       'لا يوجد.',
     )}</div><div><h3>أكثر الأدوية صرفاً</h3>${table(
@@ -232,7 +232,7 @@ export async function mountOperations({ app, api, esc, icon, toast, onAuth, plac
       download(
         `mednova-dispense-${r.from}_${r.to}.csv`,
         toCsv(
-          ['الوقت', 'الدواء', 'التشغيلة', 'القسم', 'المشغّل', 'المراجع', 'رقم الإيصال'],
+          ['الوقت', 'الدواء', 'التشغيلة', 'القسم', 'المشغّل / المحطة', 'المراجع', 'رقم الإيصال'],
           r.dispenseRows.map(x => [
             when(x.at),
             x.name,
