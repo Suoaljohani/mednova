@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluate, parseScan, normalizeGTIN, seedDemo } from '../public/core.mjs';
-import { newState, processRequest } from '../public/engine.mjs';
+import { newState } from '../public/engine.mjs';
+import { callAs, pins } from './helpers.mjs';
 const actor = { role: 'kiosk', id: 'device', location: 'MAIN', demo: true };
 const admin = { role: 'admin', id: 'admin', location: 'MAIN', demo: true };
-const call = (s, a, p, who = actor) => processRequest(s, a, p, who);
+const call = (s, a, p, who = actor) => callAs(s, a, p, who);
 const code = 'DEMO-D10-A';
 function getGTIN(s) {
   let n = 0;
@@ -13,7 +14,7 @@ function getGTIN(s) {
 }
 const gtin = getGTIN('0001234567890');
 test('normal medication only decrements after confirmation; repeat request is idempotent', () => {
-  let s = newState(true);
+  let s = newState(true, pins);
   let r = call(s, 'scan', { raw: 'DEMO-NS-A' });
   assert.equal(r.batch.quantity, 8);
   let a = call(s, 'take', { session: r.session });
@@ -23,7 +24,7 @@ test('normal medication only decrements after confirmation; repeat request is id
   assert.equal(s.audit.filter(x => x.event === 'DISPENSE').length, 1);
 });
 test('both red steps are mandatory and ordered; retry is idempotent', () => {
-  let s = newState(true),
+  let s = newState(true, pins),
     r = call(s, 'scan', { raw: code });
   assert.equal(r.required, 2);
   assert.throws(() => call(s, 'take', { session: r.session }), /أكمل/);
@@ -35,7 +36,7 @@ test('both red steps are mandatory and ordered; retry is idempotent', () => {
   assert.equal(call(s, 'take', { session: r.session }).remaining, 7);
 });
 test('FEFO blocks newer batch and points to earlier one', () => {
-  let s = newState(true);
+  let s = newState(true, pins);
   let r = call(s, 'scan', { raw: 'DEMO-D5-B' });
   assert.equal(r.earlier.id, 'D5-A');
   assert.equal(r.session, null);
@@ -48,7 +49,7 @@ test('reject expired, recalled, unapproved, empty, unknown', () => {
     ['approved', false, 'UNAPPROVED'],
     ['quantity', 0, 'EMPTY'],
   ]) {
-    let s = newState(true);
+    let s = newState(true, pins);
     s.stock.find(x => x.id === 'NS-A')[k] = v;
     assert.throws(
       () => call(s, 'scan', { raw: 'DEMO-NS-A' }),
@@ -56,7 +57,7 @@ test('reject expired, recalled, unapproved, empty, unknown', () => {
     );
   }
   assert.throws(
-    () => call(newState(true), 'scan', { raw: 'not found' }),
+    () => call(newState(true, pins), 'scan', { raw: 'not found' }),
     e => e.code === 'UNKNOWN',
   );
 });
@@ -80,7 +81,7 @@ test('GS1 FNC1 and parenthesized forms, reject GTIN-only for batch', () => {
   );
 });
 test('recheck stale scan after an earlier batch appears or metadata changes', () => {
-  let s = newState(true),
+  let s = newState(true, pins),
     old = s.stock.find(b => b.id === 'D5-A');
   old.quantity = 0;
   let r = call(s, 'scan', { raw: 'DEMO-D5-B' });
@@ -89,7 +90,7 @@ test('recheck stale scan after an earlier batch appears or metadata changes', ()
     () => call(s, 'take', { session: r.session }),
     e => e.code === 'FEFO',
   );
-  let s2 = newState(true),
+  let s2 = newState(true, pins),
     r2 = call(s2, 'scan', { raw: 'DEMO-NS-A' });
   s2.stock.find(b => b.id === 'NS-A').highAlert = true;
   assert.throws(
@@ -98,7 +99,7 @@ test('recheck stale scan after an earlier batch appears or metadata changes', ()
   );
 });
 test('one remaining unit cannot be dispensed twice', () => {
-  let s = newState(true);
+  let s = newState(true, pins);
   s.stock.find(b => b.id === 'NS-A').quantity = 1;
   let a = call(s, 'scan', { raw: 'DEMO-NS-A' }),
     b = call(s, 'scan', { raw: 'DEMO-NS-A' });
@@ -136,7 +137,7 @@ test('admin inventory approval and restricted operations', () => {
   assert.equal(call(s, 'scan', { raw: b.code }).batch.quantity, 4);
 });
 test('cancellation and device session binding', () => {
-  let s = newState(true),
+  let s = newState(true, pins),
     r = call(s, 'scan', { raw: code });
   assert.throws(
     () => call(s, 'take', { session: r.session }, { ...actor, id: 'other' }),

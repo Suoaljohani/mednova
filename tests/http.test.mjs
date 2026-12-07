@@ -8,6 +8,7 @@ import { loadConfig } from '../src/config.mjs';
 import { createHandler } from '../src/handler.mjs';
 import { makeTokens } from '../src/auth.mjs';
 import { newState } from '../public/engine.mjs';
+import { pins, NURSE } from './helpers.mjs';
 
 const root = fileURLToPath(new URL('../public/', import.meta.url));
 const LIVE_ENV = {
@@ -19,12 +20,12 @@ const LIVE_ENV = {
 };
 
 function fakeStore({ healthy = true } = {}) {
-  const state = newState(true);
+  const state = newState(true, pins);
   return {
     state,
     health: async () => {
       if (!healthy) throw Object.assign(new Error('down'), { code: 'ECONNREFUSED' });
-      return { ok: true, database: 'postgresql', schemaVersion: 1 };
+      return { ok: true, database: 'postgresql', schemaVersion: 2 };
     },
     transact: async fn => fn(state),
   };
@@ -43,7 +44,7 @@ const fakeAssets = {
 async function start(t, env = {}, opts = {}) {
   const config = loadConfig(env);
   const store = opts.store || fakeStore();
-  const server = createServer(createHandler({ config, store, assetStore: fakeAssets, root }));
+  const server = createServer(createHandler({ config, store, assetStore: fakeAssets, root, pins }));
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   t.after(() => new Promise(r => server.close(r)));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -95,7 +96,7 @@ test('health reports status and returns 503 without leaking details when the DB 
   assert.deepEqual(await r.json(), {
     ok: true,
     database: 'postgresql',
-    schemaVersion: 1,
+    schemaVersion: 2,
     mode: 'demo',
     assetLibrary: true,
     assetWritesConfigured: false,
@@ -130,25 +131,50 @@ test('API rejects wrong method, cross-site origin, bad content type and bad bodi
   assert.equal(big.status, 409);
 });
 
-test('demo mode: full scan and dispense through the API with a demo identity cookie', async t => {
+test('demo mode: sign in, scan and dispense through the API with a demo identity', async t => {
   const { post, store } = await start(t);
-  const r = await post('scan', { raw: 'DEMO-NS-A' });
+  const login = await post('staff-login', NURSE);
+  assert.equal(login.status, 200);
+  assert.match(
+    login.headers.get('set-cookie'),
+    /^mn_demo=[0-9a-f-]{36}; .*HttpOnly; SameSite=Strict/,
+  );
+  const visitor = { cookie: login.headers.get('set-cookie').split(';')[0] };
+  const { operator, staff } = await login.json();
+  assert.equal(staff.name, 'ممرضة تجريبية');
+  const r = await post('scan', { raw: 'DEMO-NS-A', operator }, visitor);
   assert.equal(r.status, 200);
-  assert.match(r.headers.get('set-cookie'), /^mn_demo=[0-9a-f-]{36}; .*HttpOnly; SameSite=Strict/);
   const scan = await r.json();
   assert.equal(scan.batch.quantity, 8);
-  const visitor = { cookie: r.headers.get('set-cookie').split(';')[0] };
-  // A session is bound to the visitor that scanned; another visitor cannot complete it.
-  const stranger = await post('take', { session: scan.session });
+  // The operator session is bound to the visitor's station; another visitor cannot use it.
+  const stranger = await post('take', { session: scan.session, operator, department: 'ER' });
   assert.equal(stranger.status, 409);
-  assert.equal((await stranger.json()).code, 'SESSION');
-  const take = await (await post('take', { session: scan.session }, visitor)).json();
+  assert.equal((await stranger.json()).code, 'OPERATOR');
+  const noWard = await post('take', { session: scan.session, operator }, visitor);
+  assert.equal((await noWard.json()).code, 'DEPARTMENT');
+  const take = await (
+    await post('take', { session: scan.session, operator, department: 'ER' }, visitor)
+  ).json();
   assert.equal(take.remaining, 7);
+  assert.equal(take.department, 'الطوارئ');
   const audit = store.state.audit.filter(a => a.event === 'DISPENSE');
   assert.equal(audit.length, 1);
   assert.match(audit[0].actor, /^demo-device-/);
-  const unknown = await post('scan', { raw: 'NOPE' });
+  assert.equal(audit[0].staffId, 'DEMO-NURSE');
+  const unknown = await post('scan', { raw: 'NOPE', operator }, visitor);
   assert.equal(unknown.status, 409);
+  const wrongPin = await post('staff-login', { ...NURSE, pin: '0000' }, visitor);
+  assert.equal(wrongPin.status, 409);
+  assert.equal((await wrongPin.json()).code, 'PIN');
+});
+
+test('PIN entry is rate limited per client address', async t => {
+  const { post } = await start(t);
+  let last;
+  for (let i = 0; i < 31; i++)
+    last = await post('staff-login', { badge: 'MNS-X' + i, pin: '2468' });
+  assert.equal(last.status, 403);
+  assert.equal((await last.json()).error, 'محاولات كثيرة؛ حاول لاحقاً.');
 });
 
 test('live mode: every action needs a valid signed session for the right role', async t => {
@@ -166,13 +192,22 @@ test('live mode: every action needs a valid signed session for the right role', 
   assert.match(deviceCookie, /^mn_device=.+; HttpOnly; SameSite=Strict; Secure; Max-Age=15552000$/);
   const device = { ...origin, cookie: deviceCookie.split(';')[0] };
 
-  assert.equal((await post('scan', { raw: 'DEMO-NS-A' }, device)).status, 200);
+  const shift = await (await post('staff-login', NURSE, device)).json();
+  assert.equal(
+    (await post('scan', { raw: 'DEMO-NS-A', operator: shift.operator }, device)).status,
+    200,
+  );
+  assert.equal((await post('staff-save', { name: 'x' }, device)).status, 403, 'device is no admin');
   assert.equal((await post('list', {}, device)).status, 403, 'device cannot use admin actions');
 
   const login = await post('admin-login', { secret: LIVE_ENV.MEDNOVA_ADMIN_KEY }, origin);
   const admin = { ...origin, cookie: login.headers.get('set-cookie').split(';')[0] };
   assert.equal((await post('list', {}, admin)).status, 200);
   assert.equal((await post('scan', { raw: 'DEMO-NS-A' }, admin)).status, 403, 'admin is no device');
+  assert.equal((await post('staff-login', NURSE, admin)).status, 403, 'admin is no device');
+  const added = await post('staff-save', { name: 'سارة', role: 'nurse', pin: '2580' }, admin);
+  assert.equal(added.status, 200);
+  assert.equal((await added.json()).staff.pinHash, undefined);
 
   const status = await (await post('status', { admin: true }, admin)).json();
   assert.deepEqual(status, {

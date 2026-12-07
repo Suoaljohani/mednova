@@ -1,12 +1,35 @@
-import { evaluate, validateBatch, seedDemo, fail, today, clean, parseScan } from './core.mjs';
-const id = () =>
-  globalThis.crypto.randomUUID?.() ||
-  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-    const v = globalThis.crypto.getRandomValues(new Uint8Array(1))[0] & 15;
-    return (c === 'x' ? v : (v & 3) | 8).toString(16);
-  });
-export function newState(demo = false) {
-  return { stock: demo ? seedDemo() : [], sessions: {}, audit: [], serials: {} };
+import {
+  evaluate,
+  validateBatch,
+  seedDemo,
+  fail,
+  today,
+  clean,
+  parseScan,
+  newId as id,
+} from './core.mjs';
+import {
+  activeDepartments,
+  authenticate,
+  endOperator,
+  publicStaff,
+  requireOperator,
+  saveDepartment,
+  saveStaff,
+  seedDepartments,
+  seedStaff,
+  startOperator,
+} from './staff.mjs';
+/** Empty state, or demo state with sample stock, staff and departments (needs `pins`). */
+export function newState(demo = false, pins = null) {
+  return {
+    stock: demo ? seedDemo() : [],
+    staff: demo ? seedStaff(pins) : [],
+    departments: demo ? seedDepartments() : [],
+    sessions: {},
+    audit: [],
+    serials: {},
+  };
 }
 const log = (s, event, extra = {}) => {
   s.audit.push({ id: id(), at: new Date().toISOString(), event, ...extra });
@@ -33,9 +56,16 @@ const fingerprint = b =>
 function view(v) {
   return { batch: v.batch, earlier: v.earlier, required: v.required };
 }
-function safeSession(s, p, actor) {
+// A dispensing session belongs to the station and the operator that scanned the pack.
+function safeSession(s, p, actor, operator) {
   const x = s.sessions[clean(p.session)];
-  if (!x || x.actor !== actor.id || x.location !== actor.location)
+  if (
+    !x ||
+    x.kind ||
+    x.actor !== actor.id ||
+    x.location !== actor.location ||
+    x.staffId !== operator.id
+  )
     fail('SESSION', 'انتهت جلسة التحقق. امسح الدواء مجدداً.');
   if (!x.completed && Date.now() > x.until)
     fail('SESSION', 'انتهت جلسة التحقق. امسح الدواء مجدداً.');
@@ -196,19 +226,42 @@ function receiveStock(s, p, actor) {
   return receipt;
 }
 
-export function processRequest(s, action, p, actor) {
+/**
+ * Apply one request to the state `s` (mutated in place) and return its result.
+ * `pins` provides hashPin/verifyPin for staff PINs.
+ */
+export function processRequest(s, action, p, actor, pins = null) {
   const admin = actor.role === 'admin';
+  s.staff ||= [];
+  s.departments ||= [];
+  const record = (event, extra) => log(s, event, extra);
   if (action === 'status')
     return { mode: actor.demo ? 'demo' : 'live', authorized: true, location: actor.location };
   if (action === 'list') {
     if (!admin) fail('AUTH', 'هذه الصفحة مخصصة للإدارة.');
-    return { stock: s.stock, audit: s.audit.slice(-100).reverse() };
+    return {
+      stock: s.stock,
+      audit: s.audit.slice(-100).reverse(),
+      staff: s.staff.map(publicStaff),
+      departments: s.departments,
+    };
   }
   if (action === 'intake-lookup') {
     if (!admin) fail('AUTH', 'الإدخال مخصص للإدارة.');
     return intakeLookup(s, p.raw, actor);
   }
   if (action === 'receive') return receiveStock(s, p, actor);
+  if (action === 'staff-save' || action === 'department-save') {
+    if (!admin) fail('AUTH', 'غير مصرح.');
+    return action === 'staff-save'
+      ? saveStaff(s, p, actor, pins, record)
+      : saveDepartment(s, p, actor, record);
+  }
+  if (['staff-login', 'staff-logout', 'scan', 'cancel', 'check', 'take'].includes(action)) {
+    if (actor.role !== 'kiosk') fail('AUTH', 'هذه العملية مخصصة لمحطة المسح.');
+    if (action === 'staff-login') return startOperator(s, p, actor, pins, record);
+    if (action === 'staff-logout') return endOperator(s, p, actor, record);
+  }
   if (action === 'save') {
     if (!admin) fail('AUTH', 'غير مصرح.');
     let x = validateBatch(p, actor.demo);
@@ -259,12 +312,21 @@ export function processRequest(s, action, p, actor) {
     });
     return { batch: x };
   }
+  // Every dispensing step needs a signed-in operator at this station.
+  const operator = ['scan', 'cancel', 'check', 'take'].includes(action)
+    ? requireOperator(s, p, actor)
+    : null;
   if (action === 'scan') {
     const v = evaluate(s.stock, p.raw, actor.location);
     if (v.serial && s.serials[v.batch.gtin + '|' + v.serial])
       fail('DUPLICATE', 'سبق تسجيل صرف هذه العبوة المتسلسلة.');
     if (v.earlier) {
-      log(s, 'FEFO_BLOCK', { actor: actor.id, batchId: v.batch.id, earlierId: v.earlier.id });
+      log(s, 'FEFO_BLOCK', {
+        actor: actor.id,
+        staffId: operator.id,
+        batchId: v.batch.id,
+        earlierId: v.earlier.id,
+      });
       return { ...view(v), session: null, step: 0 };
     }
     for (let [k, x] of Object.entries(s.sessions))
@@ -277,6 +339,8 @@ export function processRequest(s, action, p, actor) {
     s.sessions[token] = {
       actor: actor.id,
       location: actor.location,
+      staffId: operator.id,
+      verifierId: null,
       raw: clean(p.raw),
       fingerprint: fingerprint(v.batch),
       batchId: v.batch.id,
@@ -285,30 +349,47 @@ export function processRequest(s, action, p, actor) {
       until: Date.now() + 5 * 60000,
       completed: null,
     };
-    return { ...view(v), session: token, step: 0 };
+    return { ...view(v), session: token, step: 0, departments: activeDepartments(s) };
   }
   if (action === 'cancel') {
-    let x = safeSession(s, p, actor);
+    let x = safeSession(s, p, actor, operator);
     if (!x.completed) delete s.sessions[p.session];
     return { ok: true };
   }
   if (action === 'check') {
-    let x = safeSession(s, p, actor);
+    let x = safeSession(s, p, actor, operator);
     if (x.completed) return { completed: x.completed, step: x.step };
     const v = recheck(s, x);
     if (x.required !== 2) fail('CHECK', 'لا توجد خطوات إضافية لهذا الدواء.');
     let n = Number(p.step);
     if (n === x.step && n > 0) return { step: x.step };
     if (n !== x.step + 1 || n > 2) fail('CHECK', 'يجب إكمال خطوات التحقق بالترتيب.');
+    let verifier = null;
+    if (n === 2) {
+      // Independent double check: a second, authorised person signs with their own badge and PIN.
+      verifier = authenticate(s, p.verifier?.badge, p.verifier?.pin, pins, record);
+      if (verifier.id === operator.id)
+        fail('VERIFIER', 'التحقق الثاني يجب أن يتم بواسطة موظف آخر غير المشغّل.');
+      if (!verifier.canVerify) fail('VERIFIER', 'هذا الموظف غير مخوّل بالتحقق المستقل.');
+      x.verifierId = verifier.id;
+    }
     x.step = n;
-    log(s, 'CHECK_' + n, { actor: actor.id, batchId: v.batch.id, session: p.session });
-    return { step: n };
+    log(s, 'CHECK_' + n, {
+      actor: actor.id,
+      staffId: (verifier || operator).id,
+      batchId: v.batch.id,
+      session: p.session,
+    });
+    return { step: n, verifier: verifier && { id: verifier.id, name: verifier.name } };
   }
   if (action === 'take') {
-    let x = safeSession(s, p, actor);
+    let x = safeSession(s, p, actor, operator);
     if (x.completed) return x.completed;
     const v = recheck(s, x);
     if (x.step !== x.required) fail('CHECK', 'أكمل خطوات التحقق قبل تسجيل الصرف.');
+    const department = s.departments.find(d => d.id === clean(p.department) && d.active);
+    if (!department) fail('DEPARTMENT', 'اختر القسم المستلم قبل تسجيل الإخراج.');
+    const verifier = x.verifierId ? s.staff.find(m => m.id === x.verifierId) : null;
     const b = v.batch;
     b.quantity -= 1;
     const receipt = {
@@ -317,6 +398,9 @@ export function processRequest(s, action, p, actor) {
       name: b.nameAr,
       lot: b.lot,
       remaining: b.quantity,
+      department: department.name,
+      operator: operator.name,
+      verifier: verifier?.name || null,
       at: new Date().toISOString(),
     };
     if (v.serial) s.serials[b.gtin + '|' + v.serial] = receipt.receipt;
@@ -330,6 +414,13 @@ export function processRequest(s, action, p, actor) {
       receipt: receipt.receipt,
       checks: x.step,
       serial: v.serial || null,
+      // Names are copied so the record stays readable if a person or department is renamed.
+      staffId: operator.id,
+      staffName: operator.name,
+      verifierId: verifier?.id || null,
+      verifierName: verifier?.name || null,
+      departmentId: department.id,
+      departmentName: department.name,
     });
     return receipt;
   }

@@ -30,3 +30,12 @@ CREATE TABLE IF NOT EXISTS mednova_audit_v1 (
  event text NOT NULL, at timestamptz NOT NULL, payload jsonb NOT NULL, UNIQUE(scope,id)
 );
 CREATE INDEX IF NOT EXISTS mednova_audit_recent_v1 ON mednova_audit_v1(scope,seq DESC);
+CREATE TABLE IF NOT EXISTS mednova_staff_v1 (
+ scope text NOT NULL REFERENCES mednova_namespace_v1(scope), id text NOT NULL,
+ badge text NOT NULL, active boolean NOT NULL, payload jsonb NOT NULL,
+ PRIMARY KEY(scope,id), UNIQUE(scope,badge)
+);
+CREATE TABLE IF NOT EXISTS mednova_departments_v1 (
+ scope text NOT NULL REFERENCES mednova_namespace_v1(scope), id text NOT NULL,
+ payload jsonb NOT NULL, PRIMARY KEY(scope,id)
+);

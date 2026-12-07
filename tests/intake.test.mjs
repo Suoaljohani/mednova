@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { newState, processRequest } from '../public/engine.mjs';
+import { pins } from './helpers.mjs';
 const admin = { id: 'admin', role: 'admin', location: 'MAIN', demo: true },
   kiosk = { ...admin, role: 'kiosk' };
 function checkdigit(s) {
@@ -84,7 +85,7 @@ test('serialized pack is exactly one and unauthorized actors cannot receive', ()
   );
 });
 test('internal known batch adds quantity; expired or held refuses receipt', () => {
-  let s = newState(true),
+  let s = newState(true, pins),
     r = receive(s, 'DEMO-NS-A', {}, 3);
   assert.equal(r.remaining, 11);
   s.stock.find(x => x.id === 'NS-A').status = 'held';

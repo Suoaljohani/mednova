@@ -5,6 +5,7 @@ import { extname, resolve, sep } from 'node:path';
 import { processRequest } from '../public/engine.mjs';
 import { SafetyError } from '../public/core.mjs';
 import { equal, makeTokens } from './auth.mjs';
+import { serverPins } from './pin.mjs';
 import {
   MIME,
   makeRateLimiter,
@@ -17,10 +18,26 @@ import {
 
 const ADMIN_SESSION_SECONDS = 3600 * 8;
 const DEVICE_SESSION_SECONDS = 3600 * 24 * 180;
-const ADMIN_ACTIONS = new Set(['list', 'save', 'intake-lookup', 'receive']);
+const ADMIN_ACTIONS = new Set([
+  'list',
+  'save',
+  'intake-lookup',
+  'receive',
+  'staff-save',
+  'department-save',
+]);
 const ASSET_IMAGE_PATH = /^\/api\/asset-image\/\d{14}\/[a-f0-9]{64}$/;
 
-export function createHandler({ config, store, assetStore, root, permit = makeRateLimiter() }) {
+export function createHandler({
+  config,
+  store,
+  assetStore,
+  root,
+  pins = serverPins,
+  permit = makeRateLimiter(),
+  // Staff PIN entry, per client address. Each badge also locks after repeated wrong PINs.
+  permitPin = makeRateLimiter({ max: 30 }),
+}) {
   const { live, mode, location } = config;
   const tokens = makeTokens({ secret: config.secret, location });
   const publicRoot = root.endsWith(sep) ? root : root + sep;
@@ -149,7 +166,8 @@ export function createHandler({ config, store, assetStore, root, permit = makeRa
     if (!actor) throw new SafetyError('AUTH', 'غير مصرح لهذا الجهاز أو الحساب.');
     if (isAsset) return assetAction(req, res, action, p, admin);
 
-    const result = await store.transact(s => processRequest(s, action, p, actor));
+    if (action === 'staff-login' || (action === 'check' && p.verifier)) permitPin(req, 'pin');
+    const result = await store.transact(s => processRequest(s, action, p, actor, pins));
     if ((action === 'scan' || action === 'intake-lookup') && result.batch) {
       // The reference image is optional: never fail the inventory result because of it.
       try {
