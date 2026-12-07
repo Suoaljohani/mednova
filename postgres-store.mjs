@@ -92,15 +92,23 @@ export function makeStore({
       // One lock for the complete shared inventory: FEFO, serial deduplication,
       // confirmations and balance change are all checked under the same lock.
       await c.query('SELECT scope FROM mednova_namespace_v1 WHERE scope=$1 FOR UPDATE', [scope]);
-      const [stock, sessions, serials, audit] = await Promise.all([
-        c.query('SELECT payload FROM mednova_batches_v1 WHERE scope=$1 ORDER BY id', [scope]),
-        c.query('SELECT id,payload FROM mednova_sessions_v1 WHERE scope=$1', [scope]),
-        c.query('SELECT serial_key,receipt FROM mednova_serials_v1 WHERE scope=$1', [scope]),
-        c.query(
-          'SELECT payload FROM (SELECT seq,payload FROM mednova_audit_v1 WHERE scope=$1 ORDER BY seq DESC LIMIT 100) AS latest ORDER BY seq',
-          [scope],
-        ),
+      // Sequential on purpose: one client runs one query at a time, and issuing them
+      // concurrently is deprecated in pg 8 and removed in pg 9.
+      const stock = await c.query(
+        'SELECT payload FROM mednova_batches_v1 WHERE scope=$1 ORDER BY id',
+        [scope],
+      );
+      const sessions = await c.query('SELECT id,payload FROM mednova_sessions_v1 WHERE scope=$1', [
+        scope,
       ]);
+      const serials = await c.query(
+        'SELECT serial_key,receipt FROM mednova_serials_v1 WHERE scope=$1',
+        [scope],
+      );
+      const audit = await c.query(
+        'SELECT payload FROM (SELECT seq,payload FROM mednova_audit_v1 WHERE scope=$1 ORDER BY seq DESC LIMIT 100) AS latest ORDER BY seq',
+        [scope],
+      );
       const s = {
         stock: stock.rows.map(r => r.payload),
         sessions: Object.assign(

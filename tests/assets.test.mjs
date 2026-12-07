@@ -30,3 +30,22 @@ test('identity mismatch and invalid image rejected', async () => {
     sanitize(Buffer.from('<svg>' + 'x'.repeat(100) + '</svg>').toString('base64')),
   );
 });
+test('valid JPEG, PNG and WebP are re-encoded as JPEG without metadata; others refused', async () => {
+  const sharp = (await import('sharp')).default;
+  const make = (format, size = 400) => {
+    const image = sharp({
+      create: { width: size, height: 300, channels: 3, background: '#3a7' },
+    });
+    return image[format]()
+      .withMetadata({ exif: { IFD0: { Copyright: 'private' } } })
+      .toBuffer();
+  };
+  for (const format of ['jpeg', 'png', 'webp']) {
+    const out = await sanitize((await make(format)).toString('base64'));
+    const m = await sharp(out).metadata();
+    assert.equal(m.format, 'jpeg');
+    assert.equal(m.exif, undefined);
+  }
+  await assert.rejects(sanitize((await make('gif')).toString('base64')));
+  await assert.rejects(sanitize((await make('png', 50)).toString('base64')));
+});

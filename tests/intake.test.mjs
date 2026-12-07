@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import { newState, processRequest } from '../public/engine.mjs';
 const admin = { id: 'admin', role: 'admin', location: 'MAIN', demo: true },
   kiosk = { ...admin, role: 'kiosk' };
-const gtin = '00012345678905';
 function checkdigit(s) {
   let sum = 0;
   for (let i = 0; i < s.length; i++) sum += Number(s[i]) * (i % 2 ? 1 : 3);

@@ -1,4 +1,4 @@
-import { SafetyError, seedDemo, today } from './core.mjs';
+import { SafetyError, today } from './core.mjs';
 import { newState, processRequest } from './engine.mjs';
 import { inventoryAnalytics } from './analytics.mjs';
 import { mountAssetLibrary } from './asset-library.mjs';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluate, parseScan, normalizeGTIN, seedDemo, today } from '../public/core.mjs';
+import { evaluate, parseScan, normalizeGTIN, seedDemo } from '../public/core.mjs';
 import { newState, processRequest } from '../public/engine.mjs';
 const actor = { role: 'kiosk', id: 'device', location: 'MAIN', demo: true };
 const admin = { role: 'admin', id: 'admin', location: 'MAIN', demo: true };
