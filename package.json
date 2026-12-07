@@ -9,10 +9,18 @@
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test tests/*.test.mjs",
-    "test:db": "node --test tests/postgres.test.mjs"
+    "test:db": "node --test tests/postgres.test.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "pg": "8.23.1",
     "sharp": "^0.34.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2"
   }
 }

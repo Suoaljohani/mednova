@@ -1,1 +1,135 @@
-.asset-wrap{width:100%;display:grid;gap:18px}.asset-notice{background:#fff7e7;color:#714711;border:1px solid #ead6ad;border-radius:17px;padding:14px;font-size:13px}.asset-sources,.asset-auth{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}.asset-sources a{background:#e8f2f6;color:#165d74;padding:7px 12px;border-radius:10px;font-size:12px;font-weight:700}.asset-auth input{flex:1;min-width:180px;max-width:420px;border:1px solid #dbe6ee;border-radius:13px;padding:12px;font:inherit}.asset-detail{margin-top:22px;border:1px solid #dbe7ef;border-radius:20px;padding:clamp(14px,3vw,25px);background:#f6fafc}.asset-detail h3{font-size:24px;margin:9px 0}.asset-review{display:grid;grid-template-columns:minmax(140px,210px) 1fr;gap:20px;margin-block:20px}.asset-thumb{background:#fff;border:1px solid #dbe6ed;border-radius:16px;min-height:145px;aspect-ratio:1;display:grid;place-items:center;overflow:hidden;padding:10px;color:#536a7d;font-size:12px;text-align:center}.asset-thumb img{width:100%;height:100%;max-height:240px;object-fit:contain}.asset-buttons{display:grid;gap:10px;margin:15px 0}.asset-buttons>button{width:fit-content}.asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-top:18px}.asset-tile{display:grid;gap:10px;border:1px solid #e0e9ef;border-radius:20px;background:#f6fafc;padding:12px;min-width:0}.asset-tile small{overflow-wrap:anywhere;color:#526b7d}.asset-tile .tag{justify-self:start}.asset-wrap .stage-inner{padding:clamp(18px,3vw,36px)}#asset-upload{display:grid;gap:12px}#asset-upload>.primary{justify-self:start}@media(max-width:600px){.asset-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.asset-review{grid-template-columns:1fr}.asset-review .asset-thumb{max-width:220px}.asset-tile{padding:8px}.asset-auth input{min-width:100%}.asset-tile b{font-size:13px}}
+.asset-wrap {
+  width: 100%;
+  display: grid;
+  gap: 18px;
+}
+.asset-notice {
+  background: #fff7e7;
+  color: #714711;
+  border: 1px solid #ead6ad;
+  border-radius: 17px;
+  padding: 14px;
+  font-size: 13px;
+}
+.asset-sources,
+.asset-auth {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 15px 0;
+}
+.asset-sources a {
+  background: #e8f2f6;
+  color: #165d74;
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.asset-auth input {
+  flex: 1;
+  min-width: 180px;
+  max-width: 420px;
+  border: 1px solid #dbe6ee;
+  border-radius: 13px;
+  padding: 12px;
+  font: inherit;
+}
+.asset-detail {
+  margin-top: 22px;
+  border: 1px solid #dbe7ef;
+  border-radius: 20px;
+  padding: clamp(14px, 3vw, 25px);
+  background: #f6fafc;
+}
+.asset-detail h3 {
+  font-size: 24px;
+  margin: 9px 0;
+}
+.asset-review {
+  display: grid;
+  grid-template-columns: minmax(140px, 210px) 1fr;
+  gap: 20px;
+  margin-block: 20px;
+}
+.asset-thumb {
+  background: #fff;
+  border: 1px solid #dbe6ed;
+  border-radius: 16px;
+  min-height: 145px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 10px;
+  color: #536a7d;
+  font-size: 12px;
+  text-align: center;
+}
+.asset-thumb img {
+  width: 100%;
+  height: 100%;
+  max-height: 240px;
+  object-fit: contain;
+}
+.asset-buttons {
+  display: grid;
+  gap: 10px;
+  margin: 15px 0;
+}
+.asset-buttons > button {
+  width: fit-content;
+}
+.asset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.asset-tile {
+  display: grid;
+  gap: 10px;
+  border: 1px solid #e0e9ef;
+  border-radius: 20px;
+  background: #f6fafc;
+  padding: 12px;
+  min-width: 0;
+}
+.asset-tile small {
+  overflow-wrap: anywhere;
+  color: #526b7d;
+}
+.asset-tile .tag {
+  justify-self: start;
+}
+.asset-wrap .stage-inner {
+  padding: clamp(18px, 3vw, 36px);
+}
+#asset-upload {
+  display: grid;
+  gap: 12px;
+}
+#asset-upload > .primary {
+  justify-self: start;
+}
+@media (max-width: 600px) {
+  .asset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .asset-review {
+    grid-template-columns: 1fr;
+  }
+  .asset-review .asset-thumb {
+    max-width: 220px;
+  }
+  .asset-tile {
+    padding: 8px;
+  }
+  .asset-auth input {
+    min-width: 100%;
+  }
+  .asset-tile b {
+    font-size: 13px;
+  }
+}
